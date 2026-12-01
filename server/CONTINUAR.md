@@ -356,3 +356,7 @@ Revisión de canales (lunes 19 oct): #sesion-ny 126 mensajes en 8 h (54 ballenas
 - Yasser pone la dirección del día en #agent hablando normal ("hoy oro en venta, meta 4120", "no operes oro hoy"); el bot repite lo que entendió y pide **sí**. Atajos `hb …` siguen.
 - `src/hibrido.js`: sesiones NY 9:30–12:30 ET y 10 PM–1 AM PR; espera 45 min; entra solo a favor (cierre de 5 min rompe la vela anterior); hasta 3 posiciones, suma solo con +1R; stop común que solo sube; −2R por sesión y mercado; oro y BTC con precios de Binance. Simulación pura y determinista (`simulate`) recalculada en cada vela de 5 min; avisos en #hibrido.
 - Mide: si la dirección de Yasser acierta por sesión (30+) y R neto del bot (50+). Reglas: `server/REGLAS_HIBRIDO.md`. Pruebas: `test/hibrido.test.js`.
+
+## v4.46 · Lectura tipo Copilot (1 dic 2026)
+- `src/lectura.js`: copia la forma de leer del AI Copilot de TradingView, sin IA y con velas de Binance: rango de 40 velas, estructura (BOS/CHoCH con pivotes de 2), premium/descuento vs el swing de 120 velas, FVG sin llenar (≥0,2 ATR, últimas 60), OB de la última ruptura, confluencias (estructura, EMA20/EMA50/SMA200, MACD, RSI14, estocástico, volumen, posición en rango, tendencia 4H) → veredicto y confianza; zonas de compra/venta y liquidez (día/semana anterior, extremos del rango).
+- Comando en #agent: `lectura`, `lectura oro`, `lectura btc 4h`. Publica sola en #lectura a las 9:00 ET (lun–vie) y 9:30 PM PR (dom–jue), oro y BTC en 1H. Guarda la última lectura en `kv lecturas`; el híbrido la sugiere como zona/meta al poner la dirección.

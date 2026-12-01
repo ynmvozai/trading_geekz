@@ -25,6 +25,7 @@ import { megaSend, MG } from "./mega.js";
 import { biasText } from "./bias.js";
 import { panoramaText, refreshFund, fundSend, FUND } from "./fundamental.js";
 import { runEstudio, EST } from "./estudio.js";
+import { lecturaCommand } from "./lectura.js";
 import { hbCommand, hbNatural, applyPlan, hbEstado, hbRecord, HB_AYUDA } from "./hibrido.js";
 import { walletsText, addWallet, removeWallet, setRule, walletSend, W } from "./wallets.js";
 
@@ -74,7 +75,7 @@ function ayuda() {
     "**pausar alertas** · **reanudar alertas** · **cargar zonas** [JSON o enlace del panel] · **borrar zona** [n] · **actualiza zonas** · **reiniciar**\n" +
     "**check** [dirección del token] · **mapa diario apagar/encender** · **plan ny apagar/encender**\n" +
     "**macro** · **macro apagar/encender** · **probar macro** · **sesgo** · **estudio** [1 2 3 4 5 6 7 8] · **estudio estado** · **wallets** · **wallet agregar** [dirección] [nombre] · **wallet quitar** [nombre] · **wallet regla** [mín] [horas] · **wallet solos on/off** · **probar mega**\n" +
-    "Híbrido, háblale normal: **hoy oro en venta, meta 4120** · **voy largo en btc** · **no operes oro hoy** · **cómo va el híbrido** · **ayuda del híbrido**\n" +
+    "**lectura** [oro|btc|sol] [15m|30m|1h|4h] (estructura, confluencias y zonas tipo Copilot) · Híbrido, háblale normal: **hoy oro en venta, meta 4120** · **voy largo en btc** · **no operes oro hoy** · **cómo va el híbrido** · **ayuda del híbrido**\n" +
     "Mercados: btc, sol, oro. Cualquier otra pregunta la contesta TITO con Ai.";
 }
 
@@ -97,6 +98,9 @@ export async function onAgentMessage(msg) {
   if (ADMIN_RE.test(ql) && !isAdmin(msg)) return agent("Ese comando solo lo puede usar el dueño del servidor.");
   // v4.44: Híbrido (hb …). Solo el dueño pone la dirección.
   if (/^hb\b/.test(ql)) return agent(isAdmin(msg) ? hbCommand(ql) : "Solo el dueño del servidor puede dar órdenes al híbrido.");
+  // v4.46: Lectura tipo Copilot ("lectura oro", "lectura btc 4h", "lectura").
+  const lc = lecturaCommand(ql);
+  if (lc) return lc.then((t) => agent(t));
   // v4.45: Híbrido en lenguaje normal. Estado/registro/ayuda para todos; la dirección solo el dueño y con "sí".
   if (/h[ií]brido/.test(ql)) {
     if (/(apaga|ap[aá]galo|det[eé]n|pausa)/.test(ql)) return agent(isAdmin(msg) ? hbCommand("hb apagar") : "Solo el dueño del servidor puede apagar el híbrido.");

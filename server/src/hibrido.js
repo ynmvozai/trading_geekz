@@ -223,7 +223,16 @@ function planReply(sym, dir, opts) {
   return "🧭 " + NM[sym] + ": **" + DIRW(dir) + "** hasta la 1:00 AM" + (opts.meta ? " · meta " + f(opts.meta, sym) : "") + (opts.zlo != null ? " · primero debe tocar " + f(opts.zlo, sym) + "–" + f(opts.zhi, sym) : "") +
     "\nEl bot opera solo a favor en NY (9:30–12:30 ET) y en la de las 10 PM, después de las 3 primeras velas de 15 min. Avisos en #hibrido.";
 }
-export function applyPlan(sym, dir, opts, now = Date.now()) { setPlan(sym, dir, opts, now); return planReply(sym, dir, opts); }
+export function applyPlan(sym, dir, opts, now = Date.now()) {
+  setPlan(sym, dir, opts, now);
+  let extra = "";
+  const L = (kvGet("lecturas", {}) || {})[sym + "|1h"];
+  if (dir && L && now - L.t < 12 * 3600000 && opts.zlo == null) {
+    const z = (dir > 0 ? L.demand : L.supply)[0], liq = dir > 0 ? L.liqUp : L.liqDn;
+    if (z) extra += "\n-# Lectura 1H: zona " + (dir > 0 ? "de compra " : "de venta ") + z.kind + " " + f(z.bot, sym) + "–" + f(z.top, sym) + (liq ? " · liquidez " + liq.name + " " + f(liq.px, sym) : "") + ". Si la quieres, dímelo: \"" + (sym === "BTC" ? "btc" : "oro") + " en " + (dir > 0 ? "compra" : "venta") + ", zona " + Math.round(z.bot) + " a " + Math.round(z.top) + (liq ? ", meta " + Math.round(liq.px) : "") + "\".";
+  }
+  return planReply(sym, dir, opts) + extra;
+}
 
 // v4.45 · Lenguaje normal: "hoy oro en venta, meta 4120", "voy largo en btc", "no operes oro hoy".
 // Devuelve {sym, dir, opts, resumen} o null. Las preguntas no cuentan (esas van a TITO).

@@ -27,6 +27,7 @@ import { reportTick } from "./reportes.js";
 import { weekTick } from "./semana.js";
 import { atTick, atStart } from "./autotrade.js";
 import { hbTick, hbStart } from "./hibrido.js";
+import { lecturaTick } from "./lectura.js";
 import { sesTick } from "./sesionny.js";
 import { startVg } from "./vgquant.js";
 import { startC15 } from "./confirm15.js";
@@ -112,6 +113,8 @@ setInterval(() => { atTick().catch(() => {}); }, 20000);
 // v4.44: Híbrido en papel (dirección de Yasser + bot a favor). Canal #hibrido.
 setTimeout(() => hbStart(), 9000);
 setInterval(() => { hbTick().catch(() => {}); }, 20000);
+// v4.46: Lectura tipo Copilot en #lectura antes de NY (9:00 ET) y de las 10 PM (9:30 PM PR).
+setInterval(() => { lecturaTick().catch(() => {}); }, 30000);
 botStart(onAgentMessage, { [ENV.diarioChannelId]: (m) => onDiario(m, isAdmin(m), simStats()) });
 startDiario();
 
