@@ -26,6 +26,7 @@ import { morningTick } from "./buenosdias.js";
 import { reportTick } from "./reportes.js";
 import { weekTick } from "./semana.js";
 import { atTick, atStart } from "./autotrade.js";
+import { hbTick, hbStart } from "./hibrido.js";
 import { sesTick } from "./sesionny.js";
 import { startVg } from "./vgquant.js";
 import { startC15 } from "./confirm15.js";
@@ -108,6 +109,9 @@ else if (!kvGet("estudioV420", false)) { kvSet("estudioV420", Date.now()); setTi
 // v4.37: #auto-trade (prueba en papel 4H → 1H → 5 min). Crea el canal si no existe y revisa cada vela de 5 min.
 setTimeout(() => atStart(), 8000);
 setInterval(() => { atTick().catch(() => {}); }, 20000);
+// v4.44: Híbrido en papel (dirección de Yasser + bot a favor). Canal #hibrido.
+setTimeout(() => hbStart(), 9000);
+setInterval(() => { hbTick().catch(() => {}); }, 20000);
 botStart(onAgentMessage, { [ENV.diarioChannelId]: (m) => onDiario(m, isAdmin(m), simStats()) });
 startDiario();
 

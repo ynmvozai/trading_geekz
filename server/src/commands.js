@@ -25,6 +25,7 @@ import { megaSend, MG } from "./mega.js";
 import { biasText } from "./bias.js";
 import { panoramaText, refreshFund, fundSend, FUND } from "./fundamental.js";
 import { runEstudio, EST } from "./estudio.js";
+import { hbCommand } from "./hibrido.js";
 import { walletsText, addWallet, removeWallet, setRule, walletSend, W } from "./wallets.js";
 
 const pending = new Map(); // id de usuario -> {what, run, until}
@@ -73,6 +74,7 @@ function ayuda() {
     "**pausar alertas** · **reanudar alertas** · **cargar zonas** [JSON o enlace del panel] · **borrar zona** [n] · **actualiza zonas** · **reiniciar**\n" +
     "**check** [dirección del token] · **mapa diario apagar/encender** · **plan ny apagar/encender**\n" +
     "**macro** · **macro apagar/encender** · **probar macro** · **sesgo** · **estudio** [1 2 3 4 5 6 7 8] · **estudio estado** · **wallets** · **wallet agregar** [dirección] [nombre] · **wallet quitar** [nombre] · **wallet regla** [mín] [horas] · **wallet solos on/off** · **probar mega**\n" +
+    "**hb venta oro** · **hb compra btc** [meta N] [zona A B] · **hb nada oro** · **hb estado** · **hb registro** · **hb apagar/encender** · **hb ayuda** (híbrido)\n" +
     "Mercados: btc, sol, oro. Cualquier otra pregunta la contesta TITO con Ai.";
 }
 
@@ -93,6 +95,8 @@ export async function onAgentMessage(msg) {
   if (/^(no|cancelar)\.?$/.test(ql) && pending.has(uid)) { pending.delete(uid); return agent("Cancelado."); }
 
   if (ADMIN_RE.test(ql) && !isAdmin(msg)) return agent("Ese comando solo lo puede usar el dueño del servidor.");
+  // v4.44: Híbrido (hb …). Solo el dueño pone la dirección.
+  if (/^hb\b/.test(ql)) return agent(isAdmin(msg) ? hbCommand(ql) : "Solo el dueño del servidor puede dar órdenes al híbrido.");
 
   if (/^webhook\b/.test(ql)) return agent("En el servidor los webhooks se guardan en Railway → tu servicio → **Variables** (WEBHOOK_CRYPTO, WEBHOOK_ORO, WEBHOOK_AGENT, WEBHOOK_AICRYPTO). Por seguridad, borra tu mensaje si tenía una URL.");
   if (/^(estado|status)$/.test(ql)) return agent(estadoText());
