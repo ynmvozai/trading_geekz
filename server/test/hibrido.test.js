@@ -67,6 +67,21 @@ test("comandos hb", () => {
   assert.match(H.hbCommand("hb estado", now + M5 * 2), /Oro: VENTA/);
   assert.match(H.hbCommand("hb nada oro", now), /sin dirección/);
   assert.match(H.hbCommand("hb compra btc", now), /COMPRA/);
-  assert.match(H.hbCommand("hb ayuda"), /órdenes/);
+  assert.match(H.hbCommand("hb ayuda"), /háblale normal/);
   assert.equal(H.hbCommand("hola"), null);
+});
+
+test("lenguaje normal: dirección, meta, zona y preguntas que no cuentan", () => {
+  let r = H.hbNatural("hoy oro en venta, meta 4,120");
+  assert.equal(r.sym, "XAU"); assert.equal(r.dir, -1); assert.equal(r.opts.meta, 4120);
+  r = H.hbNatural("voy largo en btc zona 96000 a 96500");
+  assert.equal(r.sym, "BTC"); assert.equal(r.dir, 1); assert.equal(r.opts.zlo, 96000); assert.equal(r.opts.zhi, 96500);
+  r = H.hbNatural("no operes oro hoy"); assert.equal(r.dir, 0);
+  r = H.hbNatural("cierra oro"); assert.equal(r.dir, 0);
+  assert.equal(H.hbNatural("el oro va a bajar?"), null);
+  assert.equal(H.hbNatural("qué ves en btc bajista"), null);
+  assert.equal(H.hbNatural("zonas oro"), null);
+  assert.equal(H.hbNatural("oro para hoy"), null);
+  assert.equal(H.hbNatural("oro compra o venta"), null);
+  assert.equal(H.hbNatural("cómo va el mercado"), null);
 });

@@ -25,7 +25,7 @@ import { megaSend, MG } from "./mega.js";
 import { biasText } from "./bias.js";
 import { panoramaText, refreshFund, fundSend, FUND } from "./fundamental.js";
 import { runEstudio, EST } from "./estudio.js";
-import { hbCommand } from "./hibrido.js";
+import { hbCommand, hbNatural, applyPlan, hbEstado, hbRecord, HB_AYUDA } from "./hibrido.js";
 import { walletsText, addWallet, removeWallet, setRule, walletSend, W } from "./wallets.js";
 
 const pending = new Map(); // id de usuario -> {what, run, until}
@@ -74,7 +74,7 @@ function ayuda() {
     "**pausar alertas** · **reanudar alertas** · **cargar zonas** [JSON o enlace del panel] · **borrar zona** [n] · **actualiza zonas** · **reiniciar**\n" +
     "**check** [dirección del token] · **mapa diario apagar/encender** · **plan ny apagar/encender**\n" +
     "**macro** · **macro apagar/encender** · **probar macro** · **sesgo** · **estudio** [1 2 3 4 5 6 7 8] · **estudio estado** · **wallets** · **wallet agregar** [dirección] [nombre] · **wallet quitar** [nombre] · **wallet regla** [mín] [horas] · **wallet solos on/off** · **probar mega**\n" +
-    "**hb venta oro** · **hb compra btc** [meta N] [zona A B] · **hb nada oro** · **hb estado** · **hb registro** · **hb apagar/encender** · **hb ayuda** (híbrido)\n" +
+    "Híbrido, háblale normal: **hoy oro en venta, meta 4120** · **voy largo en btc** · **no operes oro hoy** · **cómo va el híbrido** · **ayuda del híbrido**\n" +
     "Mercados: btc, sol, oro. Cualquier otra pregunta la contesta TITO con Ai.";
 }
 
@@ -97,6 +97,19 @@ export async function onAgentMessage(msg) {
   if (ADMIN_RE.test(ql) && !isAdmin(msg)) return agent("Ese comando solo lo puede usar el dueño del servidor.");
   // v4.44: Híbrido (hb …). Solo el dueño pone la dirección.
   if (/^hb\b/.test(ql)) return agent(isAdmin(msg) ? hbCommand(ql) : "Solo el dueño del servidor puede dar órdenes al híbrido.");
+  // v4.45: Híbrido en lenguaje normal. Estado/registro/ayuda para todos; la dirección solo el dueño y con "sí".
+  if (/h[ií]brido/.test(ql)) {
+    if (/(apaga|ap[aá]galo|det[eé]n|pausa)/.test(ql)) return agent(isAdmin(msg) ? hbCommand("hb apagar") : "Solo el dueño del servidor puede apagar el híbrido.");
+    if (/(enciende|prende|activa|reanuda)/.test(ql)) return agent(isAdmin(msg) ? hbCommand("hb encender") : "Solo el dueño del servidor puede encender el híbrido.");
+    if (/(registro|resultado|r[eé]cord)/.test(ql)) return agent(hbRecord());
+    if (/(ayuda|c[oó]mo (se )?usa|[oó]rdenes|comandos)/.test(ql)) return agent(HB_AYUDA);
+    if (/(c[oó]mo va|estado|status)/.test(ql)) return agent(hbEstado());
+  }
+  const nat = isAdmin(msg) ? hbNatural(ql) : null;
+  if (nat) {
+    pending.set(uid, { until: Date.now() + 300000, run: () => agent(applyPlan(nat.sym, nat.dir, nat.opts)) });
+    return agent("🤖 Entendí para el híbrido → " + nat.resumen + (nat.dir ? " hasta la 1:00 AM." : ".") + "\n¿Lo pongo? Responde **sí** o **no**.");
+  }
 
   if (/^webhook\b/.test(ql)) return agent("En el servidor los webhooks se guardan en Railway → tu servicio → **Variables** (WEBHOOK_CRYPTO, WEBHOOK_ORO, WEBHOOK_AGENT, WEBHOOK_AICRYPTO). Por seguridad, borra tu mensaje si tenía una URL.");
   if (/^(estado|status)$/.test(ql)) return agent(estadoText());

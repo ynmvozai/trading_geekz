@@ -210,8 +210,37 @@ export function hbEstado(now = Date.now()) {
     "\n" + L.join("\n") + "\nSesión ahora: " + (w ? w.name : "ninguna") + "\n" + hbRecord(d);
 }
 
-const SYM_RE = /(oro|xau|gold|btc|bitcoin)/;
 const symW = (w) => (/btc|bitcoin/.test(w) ? "BTC" : "XAU");
+const num = (x) => +String(x).replace(/,/g, "");
+function parseOpts(rest) {
+  const opts = {}, mt = /(?:meta|objetivo|target|tp|hasta)\s+(?:el\s+|la\s+)?([\d][\d.,]{2,})/.exec(rest), zn = /zona\s+(?:de\s+)?([\d][\d.,]{2,})\s*(?:-|–|a|y|\s)\s*([\d][\d.,]{2,})/.exec(rest);
+  if (mt) opts.meta = num(mt[1]);
+  if (zn) { opts.zlo = Math.min(num(zn[1]), num(zn[2])); opts.zhi = Math.max(num(zn[1]), num(zn[2])); }
+  return opts;
+}
+function planReply(sym, dir, opts) {
+  if (!dir) return "⏹️ " + NM[sym] + ": sin dirección. Si había posiciones en papel, se cierran en la próxima vela.";
+  return "🧭 " + NM[sym] + ": **" + DIRW(dir) + "** hasta la 1:00 AM" + (opts.meta ? " · meta " + f(opts.meta, sym) : "") + (opts.zlo != null ? " · primero debe tocar " + f(opts.zlo, sym) + "–" + f(opts.zhi, sym) : "") +
+    "\nEl bot opera solo a favor en NY (9:30–12:30 ET) y en la de las 10 PM, después de las 3 primeras velas de 15 min. Avisos en #hibrido.";
+}
+export function applyPlan(sym, dir, opts, now = Date.now()) { setPlan(sym, dir, opts, now); return planReply(sym, dir, opts); }
+
+// v4.45 · Lenguaje normal: "hoy oro en venta, meta 4120", "voy largo en btc", "no operes oro hoy".
+// Devuelve {sym, dir, opts, resumen} o null. Las preguntas no cuentan (esas van a TITO).
+const BUY = /\b(compra|comprar|compras|compro|largo|largos|long|alcista|buy|subir|sube|arriba)\b/;
+const SELL = /\b(venta|vender|ventas|vendo|corto|cortos|short|bajista|sell|bajar|baja|abajo)\b/;
+const NONE = /\b(no operes|no operar|no entres|nada|neutral|fuera|cierra|cerrar|cierralo|ci[eé]rralo|det[eé]nte|p[aá]ralo)\b/;
+export function hbNatural(ql) {
+  const t = (ql || "").toLowerCase().trim();
+  const m = /\b(oro|xau|gold|btc|bitcoin)\b/.exec(t);
+  if (!m || /\?|^¿/.test(t) || /^(qu[eé]|c[oó]mo|crees|por qu[eé]|cu[aá]l|d[oó]nde|cu[aá]ndo|anali[zs]a|an[aá]lisis|dime|explica|muestra|zonas?|precio|flujo)(\s|,|$)/.test(t)) return null;
+  const b = BUY.test(t), s = SELL.test(t), n = NONE.test(t);
+  const dir = n && !b && !s ? 0 : b && !s ? 1 : s && !b ? -1 : null;
+  if (dir == null) return null;
+  const sym = symW(m[1]), opts = parseOpts(t.replace(/(\d),(\d{3})/g, "$1$2"));
+  const resumen = NM[sym] + ": **" + DIRW(dir) + "**" + (opts.meta ? " · meta " + f(opts.meta, sym) : "") + (opts.zlo != null ? " · zona " + f(opts.zlo, sym) + "–" + f(opts.zhi, sym) : "");
+  return { sym, dir, opts, resumen };
+}
 // Comandos de #agent que empiezan con "hb". Devuelve texto de respuesta o null si no es un comando híbrido.
 export function hbCommand(ql, now = Date.now()) {
   if (!/^hb\b/.test(ql)) return null;
@@ -221,22 +250,16 @@ export function hbCommand(ql, now = Date.now()) {
   if (/^hb (encender|on)$/.test(ql)) { kvSet("hibridoOff", false); return "▶️ Híbrido encendido."; }
   if (/^hb ayuda$/.test(ql)) return HB_AYUDA;
   const m = /^hb (compra|venta|nada|cerrar)\s+(oro|xau|gold|btc|bitcoin)\b(.*)$/.exec(ql);
-  if (!m) return "No entendí. Ejemplos: **hb venta oro** · **hb compra btc meta 98000** · **hb venta oro zona 4180 4195** · **hb nada oro** · **hb estado**";
-  const sym = symW(m[2]), dir = m[1] === "compra" ? 1 : m[1] === "venta" ? -1 : 0, rest = m[3].replace(/,/g, "");
-  const opts = {}, mt = /meta\s+([\d.]+)/.exec(rest), zn = /zona\s+([\d.]+)\s*(?:-|a|\s)\s*([\d.]+)/.exec(rest);
-  if (mt) opts.meta = +mt[1];
-  if (zn) { opts.zlo = Math.min(+zn[1], +zn[2]); opts.zhi = Math.max(+zn[1], +zn[2]); }
-  const p = setPlan(sym, dir, opts, now);
-  if (!dir) return "⏹️ " + NM[sym] + ": sin dirección. Si había posiciones en papel, se cierran en la próxima vela.";
-  return "🧭 " + NM[sym] + ": **" + DIRW(dir) + "** hasta la 1:00 AM" + (opts.meta ? " · meta " + f(opts.meta, sym) : "") + (opts.zlo != null ? " · primero debe tocar " + f(opts.zlo, sym) + "–" + f(opts.zhi, sym) : "") +
-    "\nEl bot opera solo a favor en NY (9:30–12:30 ET) y en la de las 10 PM, después de las 3 primeras velas de 15 min. Avisos en #hibrido.";
+  if (!m) return "No entendí. Escríbeme normal, por ejemplo: **hoy oro en venta, meta 4120** · **voy largo en btc** · **no operes oro hoy** · **cómo va el híbrido**";
+  const sym = symW(m[2]), dir = m[1] === "compra" ? 1 : m[1] === "venta" ? -1 : 0;
+  return applyPlan(sym, dir, parseOpts(m[3].replace(/(\d),(\d{3})/g, "$1$2")), now);
 }
 export const HB_AYUDA = [
-  "🤖 **Híbrido · órdenes** (en #agent)",
-  "**hb venta oro** / **hb compra btc** → tu dirección del día (vale hasta la 1:00 AM)",
-  "**hb venta oro meta 4120** → además, cierra todo al llegar a esa meta",
-  "**hb venta oro zona 4180 4195** → no entra hasta que el precio toque esa zona",
-  "**hb nada oro** o **hb cerrar oro** → sin dirección; cierra lo abierto",
-  "**hb estado** · **hb registro** · **hb apagar** · **hb encender**",
+  "🤖 **Híbrido · háblale normal** (en #agent). Te repito lo que entendí y confirmas con **sí**.",
+  "• \"hoy oro en venta\" · \"voy largo en btc\" → tu dirección del día (vale hasta la 1:00 AM)",
+  "• \"oro en venta, meta 4120\" → además, cierra todo al llegar a esa meta",
+  "• \"oro en venta, zona 4180 a 4195\" → no entra hasta que el precio toque esa zona",
+  "• \"no operes oro hoy\" / \"cierra oro\" → sin dirección; cierra lo abierto",
+  "• \"cómo va el híbrido\" · \"registro del híbrido\" · \"apaga el híbrido\" · \"enciende el híbrido\"",
 ].join("\n");
 export async function hbStart() { try { await chan(); } catch (e) { HB.err = e.message; log("Híbrido canal:", e.message); } }
