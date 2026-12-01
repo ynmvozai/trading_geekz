@@ -351,3 +351,8 @@ Revisión de canales (lunes 19 oct): #sesion-ny 126 mensajes en 8 h (54 ballenas
 - G-1 (extremo semanal + pin/envolvente 4H, meta el otro extremo, ≥2R): pasó 2022–2026 (+0,27R / +0,17R, 364 trades) pero NO se confirmó en 2017–2021 (−0,37R / +0,29R). No aprobada.
 - H (dirección de G-1 + entradas por sesión NY/Noche con ruptura de estructura 1H, stop en el extremo de la estructura, reentrar solo a favor): no pasa (2017–2021 −0,09R, 261 trades; 2022–2026 +0,05R, 364 trades; mitades −0,42 / +0,14 / −0,10 / +0,21). NY mejor que Noche.
 - Ruido de referencia: sobre paseos aleatorios, con ~2.350 trades el R bruto sale entre −0,03 y +0,07 por pura suerte; con 300 trades el margen es de ±0,15R o más.
+
+## v4.44–v4.45 · Híbrido en papel (1 dic 2026)
+- Yasser pone la dirección del día en #agent hablando normal ("hoy oro en venta, meta 4120", "no operes oro hoy"); el bot repite lo que entendió y pide **sí**. Atajos `hb …` siguen.
+- `src/hibrido.js`: sesiones NY 9:30–12:30 ET y 10 PM–1 AM PR; espera 45 min; entra solo a favor (cierre de 5 min rompe la vela anterior); hasta 3 posiciones, suma solo con +1R; stop común que solo sube; −2R por sesión y mercado; oro y BTC con precios de Binance. Simulación pura y determinista (`simulate`) recalculada en cada vela de 5 min; avisos en #hibrido.
+- Mide: si la dirección de Yasser acierta por sesión (30+) y R neto del bot (50+). Reglas: `server/REGLAS_HIBRIDO.md`. Pruebas: `test/hibrido.test.js`.
