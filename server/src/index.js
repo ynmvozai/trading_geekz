@@ -29,6 +29,7 @@ import { atTick, atStart } from "./autotrade.js";
 import { hbTick, hbStart } from "./hibrido.js";
 import { lecturaTick } from "./lectura.js";
 import { radarTick } from "./radarny.js";
+import { hyperStart } from "./hyper.js";
 import { sesTick } from "./sesionny.js";
 import { startVg } from "./vgquant.js";
 import { startC15 } from "./confirm15.js";
@@ -118,6 +119,7 @@ setInterval(() => { hbTick().catch(() => {}); }, 20000);
 setInterval(() => { lecturaTick().catch(() => {}); }, 30000);
 // v4.47: Radar NY en #sesion-ny (7:00 AM–12:30 PM ET): alto/mínimo diario o semanal + barrido, OB, OB+FVG, OB+volumen.
 setInterval(() => { radarTick().catch(() => {}); }, 60000);
+hyperStart();   // wallets de Hyperliquid para el A++ de "misma wallet" (BTC y SOL)
 botStart(onAgentMessage, { [ENV.diarioChannelId]: (m) => onDiario(m, isAdmin(m), simStats()) });
 startDiario();
 

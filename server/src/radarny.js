@@ -8,6 +8,7 @@ import { idxBars } from "./chart.js";
 import { sesPost, SES } from "./sesionny.js";
 import { structure, orderBlock, fvgs } from "./lectura.js";
 import { feed } from "./market.js";
+import { walletFlow, hlStatus, HP } from "./hyper.js";
 import { kvGet, kvSet } from "./store.js";
 import { etParts, log } from "./util.js";
 
@@ -93,7 +94,7 @@ export function analyze(K, now = Date.now()) {
   const { levels, band, avgRange } = levelsOf(K, now), p = K.at(-1)[4];
   const items = levels.map((lv) => {
     const t = touchInfo(K, lv, band), sw = sweepInfo(K, lv), ob = t.touched || sw ? obSetup(K, lv, band) : null;
-    const near = Math.abs(p - lv.px) <= 2 * band, ago = t.first == null ? null : (K.length - t.first) * 15;   // near: el precio está en el nivel ahora; ago: minutos desde el primer toque reciente
+    const near = Math.abs(p - lv.px) <= band, ago = t.first == null ? null : (K.length - t.first) * 15;   // near: el precio está en el nivel ahora; ago: minutos desde el primer toque reciente
     return { lv, dist: (lv.px - p) / p, ...t, near, ago, sweep: sw, setup: ob, active: !!(sw || ob) && (t.touched || !!sw) };
   });
   return { p, band, avgRange, items, last: K.at(-1)[0] };
@@ -139,6 +140,7 @@ export function statusText(res, title) {
     }
   }
   L.push("-# Niveles: máx./mín. del día anterior y de la semana pasada (hora de NY). Setups: barrido, OB, OB+FVG, OB+volumen, en 15m.");
+  L.push("-# Wallets (Hyperliquid, BTC y SOL): " + hlStatus());
   return L.join("\n");
 }
 
@@ -177,6 +179,15 @@ export function bigOrders(m, it, band, now = Date.now(), list = feed) {
 }
 export const aplusText = (m, it, o) => "⭐ **A++** " + MN[m] + " · " + (o.side === "buy" ? "compra" : "venta") + " de " + (o.usd / 1e6).toFixed(1) + " millones a " + fmt(m, o.price) + " (" + horaPR(o.t) + " PR) justo en el " + LVN[it.lv.id] + " " + fmt(m, it.lv.px) + (it.sweep ? " con barrido" : "") + (it.setup ? " y OB" + (it.setup.fvg ? "+FVG" : "") + (it.setup.vol ? "+volumen" : "") : "") + "\n-# Orden real de Binance (≥ $5M). Información, no señal: la confluencia con órdenes aún no se ha medido.";
 
+// La misma wallet con $3M o más NETOS a favor del setup dentro de la zona, en la última hora (Hyperliquid: ahí cada operación trae la wallet).
+const zoneOf = (it, band) => Math.max(band * 3, Math.abs(it.lv.px) * 0.0015);
+export function walletBig(m, it, band, now = Date.now(), store) {
+  if (!SYMS[m] || SYMS[m].ch !== "crypto") return null;
+  return walletFlow(m, it.lv.side === "L" ? "buy" : "sell", it.lv.px, zoneOf(it, band), now, store);
+}
+const shortW = (w) => w.length > 12 ? w.slice(0, 6) + "…" + w.slice(-4) : w;
+export const walletText = (m, it, w) => "⭐ **A++** " + MN[m] + " · la misma wallet (" + shortW(w.wallet) + ") " + (w.side === "buy" ? "compró" : "vendió") + " " + (w.usd / 1e6).toFixed(1) + " millones netos cerca de " + fmt(m, w.price) + " en la última hora, justo en el " + LVN[it.lv.id] + " " + fmt(m, it.lv.px) + (it.sweep ? " con barrido" : "") + (it.setup ? " y OB" + (it.setup.fvg ? "+FVG" : "") + (it.setup.vol ? "+volumen" : "") : "") + "\n-# Wallet real de Hyperliquid (≥ $" + HP.walletUsd / 1e6 + "M netos: compras menos ventas). Información, no señal: esta confluencia aún no se ha medido.";
+
 // ---------- publicación ----------
 export const RN = { err: "", sent: 0 };
 // Va al canal que ya existe: #sesion-ny (New York Session). sesPost usa el webhook o el bot, como el resto de ese canal.
@@ -211,6 +222,12 @@ export async function radarTick(now = Date.now()) {
         const o = bigOrders(m, it, r.band, now); if (!o) continue;
         const k = m + "|" + it.lv.id + "|app|" + o.t; if (s.done[k]) continue;
         s.done[k] = 1; kvSet("radarNy", s); logSetup(m, it, r.p, now, { aplus: true, big: o.usd }); await post(aplusText(m, it, o));
+      }
+      for (const it of r.items) {   // misma wallet ≥ $3M netos en la zona (una vez por wallet, nivel y día)
+        if (!it.active) continue;
+        const w = walletBig(m, it, r.band, now); if (!w) continue;
+        const k = m + "|" + it.lv.id + "|wal|" + w.wallet; if (s.done[k]) continue;
+        s.done[k] = 1; kvSet("radarNy", s); logSetup(m, it, r.p, now, { aplus: true, wallet: w.wallet, walletUsd: Math.round(w.usd) }); await post(walletText(m, it, w));
       }
     }
     kvSet("radarNy", s); RN.err = "";

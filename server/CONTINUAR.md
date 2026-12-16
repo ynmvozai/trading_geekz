@@ -378,3 +378,11 @@ Revisión de canales (lunes 19 oct): #sesion-ny 126 mensajes en 8 h (54 ballenas
 ## v4.46 · Lectura tipo Copilot (1 dic 2026)
 - `src/lectura.js`: copia la forma de leer del AI Copilot de TradingView, sin IA y con velas de Binance: rango de 40 velas, estructura (BOS/CHoCH con pivotes de 2), premium/descuento vs el swing de 120 velas, FVG sin llenar (≥0,2 ATR, últimas 60), OB de la última ruptura, confluencias (estructura, EMA20/EMA50/SMA200, MACD, RSI14, estocástico, volumen, posición en rango, tendencia 4H) → veredicto y confianza; zonas de compra/venta y liquidez (día/semana anterior, extremos del rango).
 - Comando en #agent: `lectura`, `lectura oro`, `lectura btc 4h`. Publica sola en #lectura a las 9:00 ET (lun–vie) y 9:30 PM PR (dom–jue), oro y BTC en 1H. Guarda la última lectura en `kv lecturas`; el híbrido la sugiere como zona/meta al poner la dirección.
+
+## v4.49 (16 dic 2026) · Radar: misma wallet ≥ $3M (Hyperliquid) + "EN" más estricto
+- `src/hyper.js` (nuevo): WebSocket `wss://api.hyperliquid.xyz/ws` (env `HYPER_WS`), trades de BTC y SOL. Cada trade trae `users = [comprador, vendedor]`; se suma por wallet y por minuto (90 min en memoria, no se guarda en disco).
+- A++ nuevo en el Radar (BTC/SOL): una misma wallet con **$3M o más netos** (compras − ventas, o al revés en un alto) dentro de la zona del nivel en la última hora. Neto para que no cuenten los creadores de mercado. Una vez por wallet, nivel y día. Se guarda en `radarLog` (`wallet`, `walletUsd`).
+- La regla de orden ≥ $5M sigue saliendo de Binance (sin wallet).
+- "EN nivel" = precio a una banda del nivel (antes dos): ya no marca niveles lejanos o rotos.
+- `radar` en #agent muestra al final el estado de Hyperliquid (conectado / sin conexión).
+- Sin probar en vivo: el contenedor de Claude no llega a api.hyperliquid.xyz. Confirmar con `radar` tras el despliegue.

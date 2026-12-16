@@ -100,7 +100,7 @@ test("texto: estado y alerta en español con nivel, barrido, OB, FVG y volumen",
   assert.match(a, /Barrido de liquidez/); assert.match(a, /OB alcista/); assert.match(a, /FVG sin llenar/); assert.match(a, /× el volumen/);
   assert.match(a, /no señal/); assert.match(a, /11:00 AM PR · sesión Nueva York/);
   const s = R.statusText({ NQ: r, YM: { err: "sin red" } }, "T");
-  assert.match(s, /tocó mínimo diario \(ayer\) 90 hace/); assert.match(s, /Dow · sin dato/); assert.match(s, /OB alcista/);
+  assert.match(s, /tocó .*mínimo diario \(ayer\) 90 hace/); assert.match(s, /Dow · sin dato/); assert.match(s, /OB alcista/);
   assert.doesNotMatch(a + s, /\bAI\b|\bIA\b/);
 });
 
@@ -113,4 +113,29 @@ test("comando: radar reconoce variantes y deja pasar lo demás", async () => {
   assert.match(await R.radarCommand("radar apagar", true), /apagado/);
   assert.match(await R.radarCommand("radar encender", true), /encendido/);
   assert.ok(R.radarCommand("radar ny nasdaq") instanceof Promise);
+});
+
+test("misma wallet: $3M o más netos en la zona (Hyperliquid) → A++; creadores de mercado y zonas lejanas no cuentan", async () => {
+  const H = await import("../src/hyper.js");
+  const st = new Map(), tr = (buyer, seller, usd, px, minAgo = 5) => H.hlTrade({ coin: "BTC", px: String(px), sz: String(usd / px), time: NOW - minAgo * 60000, users: [buyer, seller] }, st);
+  tr("0xAAA", "0xM1", 1.2e6, 90.4, 20); tr("0xaaa", "0xM2", 1.1e6, 90.5, 10); tr("0xAAA", "0xM1", 0.9e6, 90.6, 3);   // la misma wallet compra 3.2M en tres tandas
+  tr("0xMM", "0xZ", 4e6, 90.5, 8); tr("0xZ", "0xMM", 3.9e6, 90.5, 7);                                               // creador de mercado: compra y vende casi lo mismo
+  tr("0xFAR", "0xQ", 5e6, 99, 5);                                                                                   // lejos del nivel
+  tr("0xOLD", "0xQ", 5e6, 90.5, 80);                                                                                // hace más de una hora
+  const r = R.analyze(serie(), NOW), lo = r.items.find((i) => i.lv.id === "D-"), hi = r.items.find((i) => i.lv.id === "D+");
+  const w = R.walletBig("BTC", lo, r.band, NOW, st);
+  assert.equal(w.wallet, "0xaaa"); assert.ok(Math.abs(w.usd - 3.2e6) < 1);
+  assert.equal(R.walletBig("BTC", hi, r.band, NOW, st), null);
+  assert.equal(R.walletBig("XAU", lo, r.band, NOW, st), null);
+  assert.equal(H.walletFlow("SOL", "buy", 90, 5, NOW, st), null);
+  const t = R.walletText("BTC", lo, w); assert.match(t, /A\+\+/); assert.match(t, /misma wallet/); assert.match(t, /compró 3\.2 millones netos/); assert.match(t, /Hyperliquid/);
+  H.hlPrune(NOW + 3 * 3600000, st); assert.equal(st.size, 0);
+});
+
+test("cerca del nivel = una banda: a dos bandas ya no dice EN", () => {
+  const K = serie(), r = R.analyze(K, NOW), lv = r.items[0].lv;
+  const K2 = K.map((k) => k.slice()); K2[K2.length - 1][4] = lv.px + 1.5 * r.band;
+  assert.equal(R.analyze(K2, NOW).items.find((i) => i.lv.id === lv.id).near, false);
+  K2[K2.length - 1][4] = lv.px + 0.5 * r.band;
+  assert.equal(R.analyze(K2, NOW).items.find((i) => i.lv.id === lv.id).near, true);
 });
