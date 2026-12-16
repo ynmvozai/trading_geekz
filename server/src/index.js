@@ -116,7 +116,7 @@ setTimeout(() => hbStart(), 9000);
 setInterval(() => { hbTick().catch(() => {}); }, 20000);
 // v4.46: Lectura tipo Copilot en #lectura antes de NY (9:00 ET) y de las 10 PM (9:30 PM PR).
 setInterval(() => { lecturaTick().catch(() => {}); }, 30000);
-// v4.47: Radar NY en #radar-ny (7:00 AM–12:30 PM ET): alto/mínimo diario o semanal + barrido, OB, OB+FVG, OB+volumen.
+// v4.47: Radar NY en #sesion-ny (7:00 AM–12:30 PM ET): alto/mínimo diario o semanal + barrido, OB, OB+FVG, OB+volumen.
 setInterval(() => { radarTick().catch(() => {}); }, 60000);
 botStart(onAgentMessage, { [ENV.diarioChannelId]: (m) => onDiario(m, isAdmin(m), simStats()) });
 startDiario();

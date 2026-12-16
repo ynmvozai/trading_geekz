@@ -6,7 +6,7 @@ _Última actualización: 10 oct 2026._ Lee esto primero si eres una sesión nuev
 
 ## v4.47 (15 dic 2026) · Radar NY
 - Yasser (15 dic, "último try"): que Discord diga si el precio está en un alto/mínimo diario o semanal en la previa y la sesión de NY, y que avise si ahí hay barrido de liquidez, OB, OB con FVG, u OB con la vela siguiente de mucho volumen.
-- `src/radarny.js` + `test/radar.test.js` (8 pruebas). Canal **#radar-ny** (se crea solo, cerca de #indices-zonas). Ventana 7:00 AM–12:30 PM ET, lun–vie (`RP.start/end`). Velas de 15 min.
+- `src/radarny.js` + `test/radar.test.js` (8 pruebas). Canal **#sesion-ny** (New York Session, el que ya existía; Yasser lo pidió así). Ventana 7:00 AM–12:30 PM ET, lun–vie (`RP.start/end`). Velas de 15 min.
 - Niveles: máx./mín. del día hábil anterior y de la semana pasada (fechas de NY). "EN el nivel" = precio a ≤ 2 × banda (0,15 × rango diario medio); "tocó hace N min" si lo visitó en las últimas 2 h.
 - Setups (a favor del nivel: mínimo → compra, alto → venta): barrido (mecha pasa el nivel y cierra dentro, últimas 2 h); OB (última vela contraria antes del BOS/CHoCH, reciente ≤ 6 velas, con su extremo en la zona del nivel); OB + FVG sin llenar dentro del impulso; OB + vela siguiente con volumen ≥ 1,5× el promedio de 20 velas y a favor.
 - Datos: Binance 15m (oro, BTC, SOL); Nasdaq/Dow con Yahoo 15m (trae volumen) y CNBC de respaldo (sin volumen → no hay componente de volumen en índices con el respaldo).

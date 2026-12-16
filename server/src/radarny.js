@@ -1,11 +1,11 @@
 // v4.47 · RADAR NY: dice si el precio está en un alto/mínimo DIARIO (día anterior) o SEMANAL (semana pasada)
 // antes y durante la sesión de Nueva York, y avisa cuando en ese nivel aparece: barrido de liquidez, order block (OB),
 // OB con FVG, u OB con la vela siguiente de mucho volumen. Solo informa: nunca opera. Velas de 15 min.
-// Mercados: Nasdaq, Dow (Yahoo/CNBC), Oro, Bitcoin, Solana (Binance). Canal #radar-ny. Comando en #agent: "radar".
+// Mercados: Nasdaq, Dow (Yahoo/CNBC), Oro, Bitcoin, Solana (Binance). Canal #sesion-ny (New York Session). Comando en #agent: "radar".
 import { ENV, SYMS } from "./config.js";
 import { klinesRaw } from "./binance.js";
 import { idxBars } from "./chart.js";
-import { botPostId, ensureChannel } from "./discord.js";
+import { sesPost, SES } from "./sesionny.js";
 import { structure, orderBlock, fvgs } from "./lectura.js";
 import { kvGet, kvSet } from "./store.js";
 import { etParts, log } from "./util.js";
@@ -159,19 +159,15 @@ export async function radarAll(now = Date.now(), only = null) {
 }
 
 // ---------- publicación ----------
-export const RN = { err: "", chan: null, sent: 0 };
-async function chan() {
-  if (RN.chan) return RN.chan;
-  const id = kvGet("radarChannel", null) || (await ensureChannel("radar-ny", "Radar NY: precio en alto/mínimo diario o semanal antes y durante la sesión de NY + barrido, OB, OB con FVG, OB con volumen", ENV.indicesChannelId));
-  kvSet("radarChannel", id); RN.chan = id; return id;
-}
-const post = async (txt) => { await botPostId(await chan(), txt); RN.sent++; };
+export const RN = { err: "", sent: 0 };
+// Va al canal que ya existe: #sesion-ny (New York Session). sesPost usa el webhook o el bot, como el resto de ese canal.
+const post = async (txt) => { const f = SES.failed; await sesPost(txt); if (SES.failed > f) throw new Error(SES.lastErr || "no pude escribir en #sesion-ny"); RN.sent++; };
 const state = (now) => { const d = nyDate(now); let s = kvGet("radarNy", null); if (!s || s.date !== d) s = { date: d, done: {}, last: {}, status: 0 }; return s; };
 function logSetup(m, it, p, t) { const a = kvGet("radarLog", []) || []; a.push({ t, m, lv: it.lv.id, px: it.lv.px, p, sweep: !!it.sweep, ob: !!it.setup, fvg: !!(it.setup && it.setup.fvg), vol: !!(it.setup && it.setup.vol) }); kvSet("radarLog", a.slice(-400)); }
 
 // Cada minuto: al cerrar una vela de 15 min dentro de la ventana, revisa el mercado y publica lo nuevo.
 export async function radarTick(now = Date.now()) {
-  if (!ENV.botToken || kvGet("radarOff", false) || !inWindow(now)) return;
+  if (!(ENV.hooks.sesion || (ENV.botToken && ENV.sesionChannelId)) || kvGet("radarOff", false) || !inWindow(now)) return;
   const s = state(now), e = etParts(now), boundary = Math.floor(now / RP.tf) * RP.tf;
   try {
     if (!s.status && e.hour === 9 && e.minute < 10) {   // antes de la apertura: dónde está cada mercado
