@@ -4,6 +4,13 @@ _Última actualización: 10 oct 2026._ Lee esto primero si eres una sesión nuev
 
 
 
+## v4.48 (16 dic 2026) · Radar en las 3 sesiones + A++ con órdenes
+- Yasser (16 dic): #sesion-ny solo se activa cuando el precio llega a una zona (alto/mínimo diario o semanal) en Asia, Londres o Nueva York, en hora de Puerto Rico.
+- Sesiones (definidas en hora de NY, mensajes en hora PR; `SESS` en `src/radarny.js`): Asia 8–11 PM ET (dom–jue) · Londres 2–5 AM ET · NY 7:00 AM–12:30 PM ET. En invierno PR = ET + 1 h (Asia 9 PM–12 AM PR, Londres 3–6 AM PR, NY 8 AM–1:30 PM PR). Desde las 8 PM ET el "día anterior" ya es el día que acaba de cerrar.
+- #sesion-ny: los resúmenes programados (9:00 AM, apertura, cada hora, cierre) quedan **apagados** (`kv sesQuiet`). `radar resumenes encender|apagar` (dueño) los vuelve a prender. Las alertas "entró a zona" de TITO no cambian. El tablero de las 9:00 del radar se quitó; `radar` en #agent lo da a pedido.
+- **A++ con órdenes (solo BTC y SOL):** setup activo (barrido u OB) + orden real de Binance ≥ $5M a favor (compra en mínimo, venta en alto), dentro de la zona del nivel y en la última hora → mensaje "⭐ A++". Se revisa cada minuto. `bigOrders`, `aplusText`.
+- **No se pudo: "misma wallet compra ≥ $3M".** Binance no da la identidad de la wallet (las órdenes son anónimas); las wallets de `wallets.js` son de Solana on-chain (swaps de monedas), no del futuro de BTC/SOL. Queda fuera hasta tener una fuente con wallets (p. ej. Hyperliquid o on-chain).
+
 ## v4.47 (15 dic 2026) · Radar NY
 - Yasser (15 dic, "último try"): que Discord diga si el precio está en un alto/mínimo diario o semanal en la previa y la sesión de NY, y que avise si ahí hay barrido de liquidez, OB, OB con FVG, u OB con la vela siguiente de mucho volumen.
 - `src/radarny.js` + `test/radar.test.js` (8 pruebas). Canal **#sesion-ny** (New York Session, el que ya existía; Yasser lo pidió así). Ventana 7:00 AM–12:30 PM ET, lun–vie (`RP.start/end`). Velas de 15 min.

@@ -64,21 +64,41 @@ test("precio lejos de los niveles: no hay aviso", () => {
   assert.ok(r.items.every((i) => !i.active));
 });
 
-test("ventana: 7:00 AM–12:30 PM ET, lunes a viernes", () => {
-  assert.equal(R.inWindow(Date.UTC(2026, 11, 15, 15, 0)), true);    // 10:00 ET
-  assert.equal(R.inWindow(Date.UTC(2026, 11, 15, 12, 0)), true);    // 7:00 ET
-  assert.equal(R.inWindow(Date.UTC(2026, 11, 15, 11, 59)), false);  // 6:59 ET
-  assert.equal(R.inWindow(Date.UTC(2026, 11, 15, 17, 30)), false);  // 12:30 ET
-  assert.equal(R.inWindow(Date.UTC(2026, 11, 12, 15, 0)), false);   // sábado
-  assert.equal(R.inWindow(Date.UTC(2026, 6, 15, 12, 0)), true);     // verano: 8:00 ET (EDT)
+test("sesiones (hora de NY): Asia, Londres y Nueva York; nada fuera de ellas", () => {
+  const id = (t) => (R.sessionOf(t) || {}).id || null;
+  assert.equal(id(Date.UTC(2026, 11, 15, 15, 0)), "ny");        // mar 10:00 ET
+  assert.equal(id(Date.UTC(2026, 11, 15, 12, 0)), "ny");        // 7:00 ET (la previa)
+  assert.equal(id(Date.UTC(2026, 11, 15, 11, 0)), null);        // 6:00 ET
+  assert.equal(id(Date.UTC(2026, 11, 15, 17, 30)), null);       // 12:30 ET
+  assert.equal(id(Date.UTC(2026, 11, 15, 8, 0)), "london");     // 3:00 ET
+  assert.equal(id(Date.UTC(2026, 11, 14, 2, 0)), "asia");       // dom 13 dic 9:00 PM ET
+  assert.equal(id(Date.UTC(2026, 11, 19, 2, 0)), null);         // vie 18 dic 9:00 PM ET: Asia no abre
+  assert.equal(id(Date.UTC(2026, 11, 12, 15, 0)), null);        // sábado
+  assert.equal(id(Date.UTC(2026, 6, 15, 12, 0)), "ny");         // verano: 8:00 EDT
+  assert.equal(R.inWindow(Date.UTC(2026, 11, 15, 15, 0)), true);
+  assert.equal(R.horaPR(Date.UTC(2026, 11, 15, 15, 0)), "11:00 AM");   // Puerto Rico es UTC-4 todo el año
+});
+
+test("órdenes grandes: solo cripto, ≥ $5M, a favor, dentro de la zona y de la última hora", () => {
+  const lo = { lv: { id: "D-", side: "L", px: 90 } }, hi = { lv: { id: "D+", side: "H", px: 110 } }, band = 1.3;
+  const o = (side, usd, price, min = 5) => ({ sym: "BTC", side, usd, price, t: NOW - min * 60000 });
+  assert.equal(R.bigOrders("BTC", lo, band, NOW, [o("buy", 6e6, 90.5)]).usd, 6e6);
+  assert.equal(R.bigOrders("BTC", lo, band, NOW, [o("sell", 9e6, 90.5)]), null);     // vendedora en un mínimo: no cuenta
+  assert.equal(R.bigOrders("BTC", lo, band, NOW, [o("buy", 4.9e6, 90.5)]), null);    // menos de $5M
+  assert.equal(R.bigOrders("BTC", lo, band, NOW, [o("buy", 6e6, 99)]), null);        // lejos de la zona
+  assert.equal(R.bigOrders("BTC", lo, band, NOW, [o("buy", 6e6, 90.5, 90)]), null);  // hace más de una hora
+  assert.equal(R.bigOrders("BTC", hi, band, NOW, [o("sell", 5e6, 109.8)]).side, "sell");
+  assert.equal(R.bigOrders("XAU", lo, band, NOW, [{ ...o("buy", 6e6, 90.5), sym: "XAU" }]), null);   // oro no es cripto
+  const t = R.aplusText("BTC", { lv: lo.lv, sweep: {}, setup: { fvg: {}, vol: {} } }, o("buy", 6.2e6, 90.5));
+  assert.match(t, /A\+\+/); assert.match(t, /6\.2 millones/); assert.match(t, /barrido y OB\+FVG\+volumen/);
 });
 
 test("texto: estado y alerta en español con nivel, barrido, OB, FVG y volumen", () => {
   const r = R.analyze(serie(), NOW), it = r.items.find((i) => i.lv.id === "D-");
-  const a = R.alertText("NQ", it, r.p);
+  const a = R.alertText("NQ", it, r.p, NOW);
   assert.match(a, /Nasdaq en el mínimo diario/);
   assert.match(a, /Barrido de liquidez/); assert.match(a, /OB alcista/); assert.match(a, /FVG sin llenar/); assert.match(a, /× el volumen/);
-  assert.match(a, /no señal/);
+  assert.match(a, /no señal/); assert.match(a, /11:00 AM PR · sesión Nueva York/);
   const s = R.statusText({ NQ: r, YM: { err: "sin red" } }, "T");
   assert.match(s, /tocó mínimo diario \(ayer\) 90 hace/); assert.match(s, /Dow · sin dato/); assert.match(s, /OB alcista/);
   assert.doesNotMatch(a + s, /\bAI\b|\bIA\b/);
@@ -88,6 +108,8 @@ test("comando: radar reconoce variantes y deja pasar lo demás", async () => {
   assert.equal(R.radarCommand("lectura"), null);
   assert.equal(R.radarCommand("hola radar"), null);
   assert.match(await R.radarCommand("radar apagar", false), /Solo el dueño/);
+  assert.match(await R.radarCommand("radar resumenes encender", true), /encendidos/);
+  assert.match(await R.radarCommand("radar resúmenes apagar", true), /solo habla cuando el precio llega/);
   assert.match(await R.radarCommand("radar apagar", true), /apagado/);
   assert.match(await R.radarCommand("radar encender", true), /encendido/);
   assert.ok(R.radarCommand("radar ny nasdaq") instanceof Promise);

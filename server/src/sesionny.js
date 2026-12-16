@@ -157,6 +157,9 @@ export function closeText(st, since) {
 
 // ---------- Ciclo (cada 30 s) ----------
 let lastIdx = 0;
+// v4.48 (Yasser, 16 dic): #sesion-ny solo habla cuando el precio llega a una zona; los resúmenes programados quedan apagados (comando "radar resumenes encender").
+const quiet = () => kvGet("sesQuiet", true) !== false;
+const say = (t) => { if (!quiet()) sesPost(t); };
 export function sesTick(now = Date.now()) {
   if (!inWindow(now)) return;
   if (now - lastIdx > 3 * 60000) { lastIdx = now; refreshIdx().catch(() => {}); }
@@ -167,25 +170,25 @@ export function sesTick(now = Date.now()) {
   if (em >= 9 * 60 + 30 && em <= 16 * 60) MKTS.forEach((m) => { const p = priceOf(m); if (p == null) return; st.hi[m] = Math.max(st.hi[m] || p, p); st.lo[m] = Math.min(st.lo[m] || p, p); });
   // Pre-apertura: al abrir la ventana (9:00 AM NY).
   // v4.28 (Yasser: "me gusta el mensaje de las 9:00 AM"): vuelve el tablero de pre-apertura.
-  if (!st.posted.pre) { st.posted.pre = 1; save(st); sesPost(boardText(em < 9 * 60 + 30 ? "🗽 Nueva York abre en " + (9 * 60 + 30 - em) + " min" : "🗽 Sesión de Nueva York en curso", now - 2 * 3600000, st)); return; }
+  if (!st.posted.pre) { st.posted.pre = 1; save(st); say(boardText(em < 9 * 60 + 30 ? "🗽 Nueva York abre en " + (9 * 60 + 30 - em) + " min" : "🗽 Sesión de Nueva York en curso", now - 2 * 3600000, st)); return; }
   // Open de NY: 9:30 AM ET.
   if (!st.posted.open && em >= 9 * 60 + 30 && em < 10 * 60) {
     st.posted.open = 1; MKTS.forEach((m) => { const p = priceOf(m); if (p != null) { st.open[m] = p; st.hi[m] = p; st.lo[m] = p; } }); save(st);
     const b = boardText("🔔 Abrió Nueva York", winStart, st);
-    sesPost(b);
+    say(b);
     // v4.35 (Yasser): a #agent ya no va el tablero; TITO manda su análisis a las 9:30, 12:00 y 4:30 PR (reportes.js).
     return;
   }
   // Radar compacto cada hora (10:30 AM a 3:30 PM ET).
   if (em >= 10 * 60 + 30 && em < 16 * 60 && et.minute >= 30 && et.minute < 33) {
     const k = et.hour + ":30";
-    if (!st.posted["r" + k]) { st.posted["r" + k] = 1; save(st); const h = hourText("📡 NY " + (et.hour % 12 || 12) + ":30 · última hora", now - 3600000, st); if (h) sesPost(h); return; }
+    if (!st.posted["r" + k]) { st.posted["r" + k] = 1; save(st); const h = hourText("📡 NY " + (et.hour % 12 || 12) + ":30 · última hora", now - 3600000, st); if (h) say(h); return; }
   }
   // v4.35: el aviso antes del cierre en #agent lo reemplaza el análisis de TITO de las 4:30 PM PR.
   // Cierre de NY: 4:00 PM ET.
   if (!st.posted.close && em >= 16 * 60 && em < 17 * 60) {
     st.posted.close = 1; save(st);
-    sesPost(closeText(st, st.open && Object.keys(st.open).length ? openT : winStart)); return;
+    say(closeText(st, st.open && Object.keys(st.open).length ? openT : winStart)); return;
   }
   // Alertas de zona 80% / 100% para los 5 mercados (cooldown 30 min).
   MKTS.forEach((m) => {
