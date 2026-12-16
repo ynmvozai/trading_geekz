@@ -144,7 +144,7 @@ export function statusText(res, title) {
   return L.join("\n");
 }
 
-// Tablero de zonas: cada nivel con lo cerca que está en % (el más cercano primero). Sale una vez al empezar cada sesión.
+// Tablero de zonas: cada nivel con lo cerca que está en % (el más cercano primero). Solo a pedido: "radar zonas" en #agent (no se publica solo).
 export const ZMKTS = ["YM", "XAU", "NQ"];
 export function zonesText(res, title) {
   const L = [title];
@@ -216,11 +216,6 @@ export async function radarTick(now = Date.now()) {
   if (!(ENV.hooks.sesion || (ENV.botToken && ENV.sesionChannelId)) || kvGet("radarOff", false) || !inWindow(now)) return;
   const s = state(now), boundary = Math.floor(now / RP.tf) * RP.tf;
   try {
-    const sn = sessionOf(now);
-    if (sn && !s.done["zonas|" + sn.id]) {   // tablero de zonas (Dow, Oro, Nasdaq) una vez por sesión
-      const res = await radarAll(now, ZMKTS);
-      if (ZMKTS.some((m) => res[m] && !res[m].err)) { s.done["zonas|" + sn.id] = 1; kvSet("radarNy", s); await post(zonesText(res, "🗺️ **Zonas** · sesión " + sn.name + " · " + horaPR(now) + " PR")); }
-    }
     for (const m of RMKTS) {
       if (s.last[m] >= boundary || now - boundary < 20000) continue;   // una revisión por vela, con 20 s de margen
       let r; try { r = analyze(await k15(m, now), now); } catch (err) { log("Radar", m, err.message); continue; }

@@ -390,3 +390,5 @@ Revisión de canales (lunes 19 oct): #sesion-ny 126 mensajes en 8 h (54 ballenas
 ## v4.50 (16 dic 2026) · Tablero de zonas en #sesion-ny
 - Al empezar cada sesión (Asia, Londres, NY) sale un mensaje con Dow, Oro y Nasdaq: sus 4 zonas (alto/mínimo de ayer y de la semana pasada) y lo cerca que está el precio de cada una en %, la más cercana primero. Una vez por sesión (`done["zonas|<sesión>"]`); si el servidor arranca a mitad de sesión, sale en el primer minuto.
 - `radar zonas` en #agent lo muestra al momento.
+
+## v4.51 (16 dic) · Se quita el tablero de zonas automático de #sesion-ny (Yasser no lo quiere). Queda solo `radar zonas` a pedido.
