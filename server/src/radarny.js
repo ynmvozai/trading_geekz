@@ -1,0 +1,209 @@
+// v4.47 · RADAR NY: dice si el precio está en un alto/mínimo DIARIO (día anterior) o SEMANAL (semana pasada)
+// antes y durante la sesión de Nueva York, y avisa cuando en ese nivel aparece: barrido de liquidez, order block (OB),
+// OB con FVG, u OB con la vela siguiente de mucho volumen. Solo informa: nunca opera. Velas de 15 min.
+// Mercados: Nasdaq, Dow (Yahoo/CNBC), Oro, Bitcoin, Solana (Binance). Canal #radar-ny. Comando en #agent: "radar".
+import { ENV, SYMS } from "./config.js";
+import { klinesRaw } from "./binance.js";
+import { idxBars } from "./chart.js";
+import { botPostId, ensureChannel } from "./discord.js";
+import { structure, orderBlock, fvgs } from "./lectura.js";
+import { kvGet, kvSet } from "./store.js";
+import { etParts, log } from "./util.js";
+
+// Ventana: desde la previa (7:00 AM ET) hasta el final de la sesión de NY (12:30 PM ET), lunes a viernes.
+export const RP = { start: 7 * 60, end: 12 * 60 + 30, band: 0.15, touchLook: 8, obFresh: 6, volRel: 1.5, volN: 20, tf: 900000 };
+export const RMKTS = ["NQ", "YM", "XAU", "BTC", "SOL"];
+const MN = { NQ: "Nasdaq", YM: "Dow", XAU: "Oro", BTC: "Bitcoin", SOL: "Solana" };
+const LVN = { "D+": "alto diario (ayer)", "D-": "mínimo diario (ayer)", "W+": "alto semanal (semana pasada)", "W-": "mínimo semanal (semana pasada)" };
+const UA = { "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Safari/537.36", accept: "application/json" };
+
+// ---------- fechas de Nueva York ----------
+const NYF = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
+export const nyDate = (t) => NYF.format(new Date(t));
+const dow = (d) => new Date(d + "T12:00:00Z").getUTCDay();
+const monday = (d) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); return x.toISOString().slice(0, 10); };
+export function inWindow(now = Date.now()) {
+  const e = etParts(now), m = e.hour * 60 + e.minute;
+  return !["Sat", "Sun"].includes(e.weekday) && m >= RP.start && m < RP.end;
+}
+
+// ---------- niveles ----------
+// K: velas de 15 min [t,o,h,l,c,v] (cerradas). Día anterior = último día hábil antes de hoy; semana pasada = semana lunes–domingo anterior.
+export function levelsOf(K, now = Date.now()) {
+  const today = nyDate(now), thisWk = monday(today), days = new Map(), wks = new Map();
+  for (const k of K) {
+    const d = nyDate(k[0]), w = monday(d);
+    const a = days.get(d) || (days.set(d, { h: -Infinity, l: Infinity }), days.get(d)); a.h = Math.max(a.h, k[2]); a.l = Math.min(a.l, k[3]);
+    const b = wks.get(w) || (wks.set(w, { h: -Infinity, l: Infinity, n: 0 }), wks.get(w)); b.h = Math.max(b.h, k[2]); b.l = Math.min(b.l, k[3]); b.n++;
+  }
+  const dKeys = [...days.keys()].filter((d) => d < today && ![0, 6].includes(dow(d))).sort();
+  const wKeys = [...wks.keys()].filter((w) => w < thisWk).sort();
+  const out = [], pd = dKeys.at(-1), pw = wKeys.at(-1);
+  if (pd) { out.push({ id: "D+", side: "H", px: days.get(pd).h, from: pd }, { id: "D-", side: "L", px: days.get(pd).l, from: pd }); }
+  // semana pasada solo si hay una semana completa de datos (≥ 300 velas de 15 min ≈ 3+ días)
+  if (pw && wks.get(pw).n >= 300) out.push({ id: "W+", side: "H", px: wks.get(pw).h, from: pw }, { id: "W-", side: "L", px: wks.get(pw).l, from: pw });
+  const ranges = dKeys.slice(-10).map((d) => days.get(d).h - days.get(d).l).filter((x) => x > 0);
+  const avg = ranges.length ? ranges.reduce((s, x) => s + x, 0) / ranges.length : 0;
+  return { levels: out, band: avg * RP.band, avgRange: avg, today };
+}
+
+// ---------- detección ----------
+const swept = (k, lv) => (lv.side === "H" ? k[2] > lv.px && k[4] < lv.px : k[3] < lv.px && k[4] > lv.px);
+// ¿Tocó la zona del nivel (o la pasó) en las últimas `look` velas?
+export function touchInfo(K, lv, band, look = RP.touchLook) {
+  const w = K.slice(-look); let first = -1;
+  w.forEach((k, i) => { if (first < 0 && (lv.side === "H" ? k[2] >= lv.px - band : k[3] <= lv.px + band)) first = i; });
+  return { touched: first >= 0, first: first < 0 ? null : K.length - look + first };
+}
+// Barrido reciente: alguna de las últimas `look` velas pasó el nivel con la mecha y cerró del lado de dentro.
+export function sweepInfo(K, lv, look = RP.touchLook) {
+  for (let i = K.length - 1; i >= Math.max(0, K.length - look); i--) if (swept(K[i], lv)) return { i, t: K[i][0], wick: lv.side === "H" ? K[i][2] : K[i][3], close: K[i][4] };
+  return null;
+}
+// OB a favor del nivel (mínimo → OB alcista; alto → OB bajista), formado hace poco, con su extremo en la zona del nivel.
+export function obSetup(K, lv, band) {
+  const st = structure(K), ev = st.ev; if (!ev) return null;
+  const want = lv.side === "L" ? 1 : -1;
+  if (ev.dir !== want || K.length - 1 - ev.i > RP.obFresh) return null;
+  const ob = orderBlock(K, ev); if (!ob || ob.side !== want) return null;
+  if (want > 0 ? ob.bot > lv.px + band : ob.top < lv.px - band) return null;
+  const obI = K.findIndex((k) => k[0] === ob.t); if (obI < 0) return null;
+  // FVG sin llenar del mismo lado dentro del impulso
+  const fvg = fvgs(K).find((z) => { const j = K.findIndex((k) => k[0] === z.t); return z.side === want && j > obI && j <= ev.i + 2; }) || null;
+  // vela siguiente al OB con volumen relativo alto y a favor
+  let vol = null; const nx = K[obI + 1];
+  if (nx && nx[5] != null && obI >= RP.volN) {
+    const prev = K.slice(obI + 1 - RP.volN, obI + 1).map((k) => k[5]).filter((v) => v != null && v > 0);
+    const avg = prev.length ? prev.reduce((s, x) => s + x, 0) / prev.length : 0, rel = avg ? nx[5] / avg : 0;
+    if (rel >= RP.volRel && (want > 0 ? nx[4] > nx[1] : nx[4] < nx[1])) vol = { rel };
+  }
+  return { ob, fvg, vol, ev, obI };
+}
+// Análisis de un mercado: niveles tocados + componentes activos en cada uno.
+export function analyze(K, now = Date.now()) {
+  const { levels, band, avgRange } = levelsOf(K, now), p = K.at(-1)[4];
+  const items = levels.map((lv) => {
+    const t = touchInfo(K, lv, band), sw = sweepInfo(K, lv), ob = t.touched || sw ? obSetup(K, lv, band) : null;
+    const near = Math.abs(p - lv.px) <= 2 * band, ago = t.first == null ? null : (K.length - t.first) * 15;   // near: el precio está en el nivel ahora; ago: minutos desde el primer toque reciente
+    return { lv, dist: (lv.px - p) / p, ...t, near, ago, sweep: sw, setup: ob, active: !!(sw || ob) && (t.touched || !!sw) };
+  });
+  return { p, band, avgRange, items, last: K.at(-1)[0] };
+}
+
+// ---------- texto ----------
+const fmt = (m, v) => Number(v).toLocaleString("en-US", { maximumFractionDigits: SYMS[m] ? SYMS[m].dec : 2, minimumFractionDigits: 0 });
+const pc = (x) => (x >= 0 ? "+" : "−") + Math.abs(x * 100).toFixed(2) + "%";
+const comps = (m, it) => {
+  const L = [], s = it.sweep, o = it.setup, buy = it.lv.side === "L";
+  if (s) L.push("🧹 Barrido de liquidez: mecha " + fmt(m, s.wick) + ", cerró de vuelta en " + fmt(m, s.close));
+  if (o) {
+    L.push("🧱 OB " + (buy ? "alcista " : "bajista ") + fmt(m, o.ob.bot) + "–" + fmt(m, o.ob.top) + (o.ev ? " (" + o.ev.type + ")" : ""));
+    if (o.fvg) L.push("➕ con FVG sin llenar " + fmt(m, o.fvg.bot) + "–" + fmt(m, o.fvg.top));
+    if (o.vol) L.push("🔊 la vela siguiente al OB trajo " + o.vol.rel.toFixed(1) + "× el volumen normal");
+  }
+  return L;
+};
+export function alertText(m, it, p) {
+  const buy = it.lv.side === "L", L = [(buy ? "🟢 " : "🔴 ") + MN[m] + " en el " + LVN[it.lv.id] + " · nivel " + fmt(m, it.lv.px) + " · precio " + fmt(m, p) + " (15m)"];
+  L.push(...comps(m, it));
+  L.push("Lado del setup: " + (buy ? "compra (rebote desde mínimo)" : "venta (rechazo desde alto)"));
+  L.push("-# Información, no señal de entrada: ninguna regla de nivel + barrido pasó la prueba con costo. La decisión es tuya.");
+  return L.join("\n");
+}
+export function arriveText(m, it, p) {
+  return "📍 " + MN[m] + " llegó al " + LVN[it.lv.id] + " · nivel " + fmt(m, it.lv.px) + " · precio " + fmt(m, p) + " (" + pc(it.dist) + ")";
+}
+export function statusText(res, title) {
+  const L = [title];
+  for (const m of RMKTS) {
+    const r = res[m];
+    if (!r || r.err) { L.push("⚪ " + MN[m] + " · sin dato (" + ((r && r.err) || "?") + ")"); continue; }
+    const at = r.items.filter((i) => i.near), rec = r.items.filter((i) => i.touched && !i.near), act = r.items.filter((i) => i.active);
+    if (at.length || rec.length) {
+      L.push((at.length ? "📍 **" : "🕘 **") + MN[m] + " " + fmt(m, r.p) + "**" + (at.length ? " · EN " + at.map((i) => LVN[i.lv.id] + " " + fmt(m, i.lv.px)).join(" y ") : "") + (rec.length ? " · tocó " + rec.map((i) => LVN[i.lv.id] + " " + fmt(m, i.lv.px) + " hace " + i.ago + " min").join(" y ") : ""));
+      const seen = new Set();
+      for (const i of act) { const c = comps(m, i).join(" · "); if (c && !seen.has(c)) { seen.add(c); L.push("   " + (i.lv.side === "L" ? "🟢" : "🔴") + " " + c); } }
+    } else {
+      const up = r.items.filter((i) => i.lv.px > r.p).sort((a, b) => a.lv.px - b.lv.px)[0], dn = r.items.filter((i) => i.lv.px < r.p).sort((a, b) => b.lv.px - a.lv.px)[0];
+      L.push("⚪ " + MN[m] + " " + fmt(m, r.p) + " · fuera de niveles" + (up ? " · arriba " + LVN[up.lv.id] + " " + fmt(m, up.lv.px) + " (" + pc(up.dist) + ")" : "") + (dn ? " · abajo " + LVN[dn.lv.id] + " " + fmt(m, dn.lv.px) + " (" + pc(dn.dist) + ")" : ""));
+    }
+  }
+  L.push("-# Niveles: máx./mín. del día anterior y de la semana pasada (hora de NY). Setups: barrido, OB, OB+FVG, OB+volumen, en 15m.");
+  return L.join("\n");
+}
+
+// ---------- datos ----------
+async function yahoo15(m) {
+  const sym = m === "NQ" ? "NQ=F" : "YM=F";
+  const r = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(sym) + "?interval=15m&range=1mo", { headers: UA, signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error("Yahoo HTTP " + r.status);
+  const j = await r.json(), x = j && j.chart && j.chart.result && j.chart.result[0];
+  if (!x || !Array.isArray(x.timestamp)) throw new Error("Yahoo sin velas");
+  const q = x.indicators.quote[0];
+  return x.timestamp.map((t, i) => [t * 1000, q.open[i], q.high[i], q.low[i], q.close[i], q.volume && q.volume[i] != null ? q.volume[i] : null]).filter((b) => b.slice(1, 5).every((v) => v != null && isFinite(v)));
+}
+export async function k15(m, now = Date.now()) {
+  let K;
+  if (m === "NQ" || m === "YM") {
+    try { K = await yahoo15(m); }
+    catch (e) { log("Radar", m, "Yahoo:", e.message); K = (await idxBars(m, "15m")).map((b) => [b[0], b[1], b[2], b[3], b[4], null]); }
+  } else K = (await klinesRaw(SYMS[m].label, "15m", 1500)).map((k) => [k[0], +k[1], +k[2], +k[3], +k[4], +k[5]]);
+  K = K.filter((k) => k[0] + RP.tf <= now);
+  if (K.length < 60) throw new Error("pocas velas");
+  return K;
+}
+export async function radarAll(now = Date.now(), only = null) {
+  const out = {};
+  await Promise.all((only || RMKTS).map(async (m) => { try { out[m] = analyze(await k15(m, now), now); } catch (e) { out[m] = { err: e.message }; } }));
+  return out;
+}
+
+// ---------- publicación ----------
+export const RN = { err: "", chan: null, sent: 0 };
+async function chan() {
+  if (RN.chan) return RN.chan;
+  const id = kvGet("radarChannel", null) || (await ensureChannel("radar-ny", "Radar NY: precio en alto/mínimo diario o semanal antes y durante la sesión de NY + barrido, OB, OB con FVG, OB con volumen", ENV.indicesChannelId));
+  kvSet("radarChannel", id); RN.chan = id; return id;
+}
+const post = async (txt) => { await botPostId(await chan(), txt); RN.sent++; };
+const state = (now) => { const d = nyDate(now); let s = kvGet("radarNy", null); if (!s || s.date !== d) s = { date: d, done: {}, last: {}, status: 0 }; return s; };
+function logSetup(m, it, p, t) { const a = kvGet("radarLog", []) || []; a.push({ t, m, lv: it.lv.id, px: it.lv.px, p, sweep: !!it.sweep, ob: !!it.setup, fvg: !!(it.setup && it.setup.fvg), vol: !!(it.setup && it.setup.vol) }); kvSet("radarLog", a.slice(-400)); }
+
+// Cada minuto: al cerrar una vela de 15 min dentro de la ventana, revisa el mercado y publica lo nuevo.
+export async function radarTick(now = Date.now()) {
+  if (!ENV.botToken || kvGet("radarOff", false) || !inWindow(now)) return;
+  const s = state(now), e = etParts(now), boundary = Math.floor(now / RP.tf) * RP.tf;
+  try {
+    if (!s.status && e.hour === 9 && e.minute < 10) {   // antes de la apertura: dónde está cada mercado
+      s.status = 1; kvSet("radarNy", s);
+      await post(statusText(await radarAll(now), "🧭 **Radar NY · antes de la apertura**"));
+    }
+    for (const m of RMKTS) {
+      if (s.last[m] >= boundary || now - boundary < 20000) continue;   // una revisión por vela, con 20 s de margen
+      let r; try { r = analyze(await k15(m, now), now); } catch (err) { log("Radar", m, err.message); continue; }
+      if (r.last + RP.tf < boundary) continue;   // la vela nueva aún no aparece: se reintenta
+      s.last[m] = boundary;
+      for (const it of r.items) {
+        const k = m + "|" + it.lv.id, news = [];
+        if (it.sweep && !s.done[k + "|sw|" + it.sweep.t]) { s.done[k + "|sw|" + it.sweep.t] = 1; news.push("sw"); }
+        if (it.setup && !s.done[k + "|ob|" + it.setup.ob.t]) { s.done[k + "|ob|" + it.setup.ob.t] = 1; news.push("ob"); }
+        if (news.length) { s.done[k + "|arr"] = 1; kvSet("radarNy", s); logSetup(m, it, r.p, now); await post(alertText(m, it, r.p)); }
+        else if (it.touched && !s.done[k + "|arr"]) { s.done[k + "|arr"] = 1; kvSet("radarNy", s); await post(arriveText(m, it, r.p)); }
+      }
+    }
+    kvSet("radarNy", s); RN.err = "";
+  } catch (err) { RN.err = err.message; log("Radar NY:", err.message); }
+}
+
+// Comando en #agent: "radar", "radar oro", "radar nasdaq", "radar apagar/encender" (dueño).
+export function radarCommand(ql, admin = false) {
+  const m = /^radar(?:\s+ny)?(?:\s+(oro|xau|gold|btc|bitcoin|sol|solana|nasdaq|nq|dow|us30|ym|apagar|encender))?$/.exec(ql);
+  if (!m) return null;
+  const w = m[1];
+  if (w === "apagar" || w === "encender") {
+    if (!admin) return Promise.resolve("Solo el dueño del servidor puede apagar o encender el radar.");
+    kvSet("radarOff", w === "apagar"); return Promise.resolve("Radar NY " + (w === "apagar" ? "apagado" : "encendido") + ".");
+  }
+  const only = w ? [/oro|xau|gold/.test(w) ? "XAU" : /btc|bitcoin/.test(w) ? "BTC" : /sol/.test(w) ? "SOL" : /nasdaq|nq/.test(w) ? "NQ" : "YM"] : null;
+  return radarAll(Date.now(), only).then((r) => statusText(r, "🧭 **Radar NY · ahora**" + (inWindow() ? "" : " (fuera de la ventana 7:00 AM–12:30 PM ET: no se mandan avisos)"))).catch((e) => "No pude armar el radar: " + e.message);
+}

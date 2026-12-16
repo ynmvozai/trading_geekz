@@ -4,6 +4,17 @@ _Última actualización: 10 oct 2026._ Lee esto primero si eres una sesión nuev
 
 
 
+## v4.47 (15 dic 2026) · Radar NY
+- Yasser (15 dic, "último try"): que Discord diga si el precio está en un alto/mínimo diario o semanal en la previa y la sesión de NY, y que avise si ahí hay barrido de liquidez, OB, OB con FVG, u OB con la vela siguiente de mucho volumen.
+- `src/radarny.js` + `test/radar.test.js` (8 pruebas). Canal **#radar-ny** (se crea solo, cerca de #indices-zonas). Ventana 7:00 AM–12:30 PM ET, lun–vie (`RP.start/end`). Velas de 15 min.
+- Niveles: máx./mín. del día hábil anterior y de la semana pasada (fechas de NY). "EN el nivel" = precio a ≤ 2 × banda (0,15 × rango diario medio); "tocó hace N min" si lo visitó en las últimas 2 h.
+- Setups (a favor del nivel: mínimo → compra, alto → venta): barrido (mecha pasa el nivel y cierra dentro, últimas 2 h); OB (última vela contraria antes del BOS/CHoCH, reciente ≤ 6 velas, con su extremo en la zona del nivel); OB + FVG sin llenar dentro del impulso; OB + vela siguiente con volumen ≥ 1,5× el promedio de 20 velas y a favor.
+- Datos: Binance 15m (oro, BTC, SOL); Nasdaq/Dow con Yahoo 15m (trae volumen) y CNBC de respaldo (sin volumen → no hay componente de volumen en índices con el respaldo).
+- Mensajes: tablero a las 9:00 AM ET; "llegó al nivel" una vez por nivel por día; alerta de setup una vez por barrido u OB nuevo. Cada alerta se guarda en `kv radarLog` (últimas 400) para medirla después.
+- Comandos en #agent: `radar`, `radar oro|btc|sol|nasdaq|dow`, `radar apagar|encender` (dueño).
+- Es información, no señal: barrido de nivel diario/semanal ya se midió (familias S, I, G-1) y no pasó la vara. Falta: medir las alertas guardadas en papel (50+) antes de usarlas para operar.
+- `test/hibrido.test.js` "comandos hb" ya fallaba antes de v4.47 (no tiene que ver).
+
 ## v4.43 (15 nov 2026) · Ai Crypto con la propuesta pendiente
 - Yasser (15 nov): "Arregla lo que puedas con tus recomendaciones". Ai Crypto abre en zonas grado A o A++ (antes solo A++), máximo 1 entrada por zona por día (hora PR), stop mínimo como antes y meta a 1R o más. Sigue siendo práctica, sin ejecutar. `simGradeOk`, `simZoneUsedToday` en `src/alerts.js`.
 - El récord anterior (1 de 7) era con la regla vieja; el de la regla nueva empieza hoy.

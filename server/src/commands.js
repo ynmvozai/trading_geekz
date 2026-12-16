@@ -26,6 +26,7 @@ import { biasText } from "./bias.js";
 import { panoramaText, refreshFund, fundSend, FUND } from "./fundamental.js";
 import { runEstudio, EST } from "./estudio.js";
 import { lecturaCommand } from "./lectura.js";
+import { radarCommand } from "./radarny.js";
 import { hbCommand, hbNatural, applyPlan, hbEstado, hbRecord, HB_AYUDA } from "./hibrido.js";
 import { walletsText, addWallet, removeWallet, setRule, walletSend, W } from "./wallets.js";
 
@@ -101,6 +102,9 @@ export async function onAgentMessage(msg) {
   // v4.46: Lectura tipo Copilot ("lectura oro", "lectura btc 4h", "lectura").
   const lc = lecturaCommand(ql);
   if (lc) return lc.then((t) => agent(t));
+  // v4.47: Radar NY ("radar", "radar oro", "radar nasdaq", "radar apagar").
+  const rc = radarCommand(ql, isAdmin(msg));
+  if (rc) return rc.then((t) => agent(t));
   // v4.45: Híbrido en lenguaje normal. Estado/registro/ayuda para todos; la dirección solo el dueño y con "sí".
   if (/h[ií]brido/.test(ql)) {
     if (/(apaga|ap[aá]galo|det[eé]n|pausa)/.test(ql)) return agent(isAdmin(msg) ? hbCommand("hb apagar") : "Solo el dueño del servidor puede apagar el híbrido.");

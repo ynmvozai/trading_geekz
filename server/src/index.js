@@ -28,6 +28,7 @@ import { weekTick } from "./semana.js";
 import { atTick, atStart } from "./autotrade.js";
 import { hbTick, hbStart } from "./hibrido.js";
 import { lecturaTick } from "./lectura.js";
+import { radarTick } from "./radarny.js";
 import { sesTick } from "./sesionny.js";
 import { startVg } from "./vgquant.js";
 import { startC15 } from "./confirm15.js";
@@ -115,6 +116,8 @@ setTimeout(() => hbStart(), 9000);
 setInterval(() => { hbTick().catch(() => {}); }, 20000);
 // v4.46: Lectura tipo Copilot en #lectura antes de NY (9:00 ET) y de las 10 PM (9:30 PM PR).
 setInterval(() => { lecturaTick().catch(() => {}); }, 30000);
+// v4.47: Radar NY en #radar-ny (7:00 AM–12:30 PM ET): alto/mínimo diario o semanal + barrido, OB, OB+FVG, OB+volumen.
+setInterval(() => { radarTick().catch(() => {}); }, 60000);
 botStart(onAgentMessage, { [ENV.diarioChannelId]: (m) => onDiario(m, isAdmin(m), simStats()) });
 startDiario();
 
