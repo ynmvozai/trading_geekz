@@ -139,3 +139,11 @@ test("cerca del nivel = una banda: a dos bandas ya no dice EN", () => {
   K2[K2.length - 1][4] = lv.px + 0.5 * r.band;
   assert.equal(R.analyze(K2, NOW).items.find((i) => i.lv.id === lv.id).near, true);
 });
+
+test("tablero de zonas: Dow, Oro y Nasdaq con la distancia en % a cada zona", () => {
+  const r = R.analyze(serie(), NOW), t = R.zonesText({ NQ: r, YM: r, XAU: { err: "sin red" } }, "T");
+  assert.match(t, /\*\*Dow /); assert.match(t, /\*\*Nasdaq /); assert.match(t, /Oro\*\* · sin dato/);
+  assert.match(t, /mínimo diario \(ayer\) 90 · a \d+\.\d\d% abajo/);
+  assert.equal((t.match(/%/g) || []).length, 9);   // 4 zonas × 2 mercados + la nota
+  assert.ok(R.radarCommand("radar zonas") instanceof Promise);
+});

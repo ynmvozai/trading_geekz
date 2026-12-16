@@ -386,3 +386,7 @@ Revisión de canales (lunes 19 oct): #sesion-ny 126 mensajes en 8 h (54 ballenas
 - "EN nivel" = precio a una banda del nivel (antes dos): ya no marca niveles lejanos o rotos.
 - `radar` en #agent muestra al final el estado de Hyperliquid (conectado / sin conexión).
 - Sin probar en vivo: el contenedor de Claude no llega a api.hyperliquid.xyz. Confirmar con `radar` tras el despliegue.
+
+## v4.50 (16 dic 2026) · Tablero de zonas en #sesion-ny
+- Al empezar cada sesión (Asia, Londres, NY) sale un mensaje con Dow, Oro y Nasdaq: sus 4 zonas (alto/mínimo de ayer y de la semana pasada) y lo cerca que está el precio de cada una en %, la más cercana primero. Una vez por sesión (`done["zonas|<sesión>"]`); si el servidor arranca a mitad de sesión, sale en el primer minuto.
+- `radar zonas` en #agent lo muestra al momento.

@@ -144,6 +144,21 @@ export function statusText(res, title) {
   return L.join("\n");
 }
 
+// Tablero de zonas: cada nivel con lo cerca que está en % (el más cercano primero). Sale una vez al empezar cada sesión.
+export const ZMKTS = ["YM", "XAU", "NQ"];
+export function zonesText(res, title) {
+  const L = [title];
+  for (const m of ZMKTS) {
+    const r = res[m];
+    if (!r || r.err) { L.push("⚪ **" + MN[m] + "** · sin dato (" + ((r && r.err) || "?") + ")"); continue; }
+    L.push("**" + MN[m] + " " + fmt(m, r.p) + "**");
+    for (const i of r.items.slice().sort((a, b) => Math.abs(a.dist) - Math.abs(b.dist)))
+      L.push((i.near ? "📍 " : i.lv.px > r.p ? "🔺 " : "🔻 ") + LVN[i.lv.id] + " " + fmt(m, i.lv.px) + " · " + (i.near ? "EN la zona (" : "a ") + Math.abs(i.dist * 100).toFixed(2) + "% " + (i.lv.px > r.p ? "arriba" : "abajo") + (i.near ? ")" : ""));
+  }
+  L.push("-# Zonas: máx./mín. de ayer y de la semana pasada. El % es la distancia del precio a cada zona.");
+  return L.join("\n");
+}
+
 // ---------- datos ----------
 async function yahoo15(m) {
   const sym = m === "NQ" ? "NQ=F" : "YM=F";
@@ -201,6 +216,11 @@ export async function radarTick(now = Date.now()) {
   if (!(ENV.hooks.sesion || (ENV.botToken && ENV.sesionChannelId)) || kvGet("radarOff", false) || !inWindow(now)) return;
   const s = state(now), boundary = Math.floor(now / RP.tf) * RP.tf;
   try {
+    const sn = sessionOf(now);
+    if (sn && !s.done["zonas|" + sn.id]) {   // tablero de zonas (Dow, Oro, Nasdaq) una vez por sesión
+      const res = await radarAll(now, ZMKTS);
+      if (ZMKTS.some((m) => res[m] && !res[m].err)) { s.done["zonas|" + sn.id] = 1; kvSet("radarNy", s); await post(zonesText(res, "🗺️ **Zonas** · sesión " + sn.name + " · " + horaPR(now) + " PR")); }
+    }
     for (const m of RMKTS) {
       if (s.last[m] >= boundary || now - boundary < 20000) continue;   // una revisión por vela, con 20 s de margen
       let r; try { r = analyze(await k15(m, now), now); } catch (err) { log("Radar", m, err.message); continue; }
@@ -236,7 +256,7 @@ export async function radarTick(now = Date.now()) {
 
 // Comando en #agent: "radar", "radar oro", "radar nasdaq", "radar apagar/encender" (dueño), "radar resumenes encender/apagar" (dueño).
 export function radarCommand(ql, admin = false) {
-  const m = /^radar(?:\s+ny)?(?:\s+(oro|xau|gold|btc|bitcoin|sol|solana|nasdaq|nq|dow|us30|ym|apagar|encender|res[uú]menes?\s+(?:apagar|encender)))?$/.exec(ql);
+  const m = /^radar(?:\s+ny)?(?:\s+(zonas|oro|xau|gold|btc|bitcoin|sol|solana|nasdaq|nq|dow|us30|ym|apagar|encender|res[uú]menes?\s+(?:apagar|encender)))?$/.exec(ql);
   if (!m) return null;
   const w = m[1];
   if (w && /^(apagar|encender|res)/.test(w)) {
@@ -245,6 +265,7 @@ export function radarCommand(ql, admin = false) {
     if (/^res/.test(w)) { kvSet("sesQuiet", !on); return Promise.resolve("Resúmenes programados de #sesion-ny " + (on ? "encendidos (9:00 AM, apertura, cada hora y cierre)." : "apagados: el canal solo habla cuando el precio llega a una zona.")); }
     kvSet("radarOff", !on); return Promise.resolve("Radar NY " + (on ? "encendido" : "apagado") + ".");
   }
+  if (w === "zonas") return radarAll(Date.now(), ZMKTS).then((r) => zonesText(r, "🗺️ **Zonas ahora** · " + horaPR(Date.now()) + " PR")).catch((e) => "No pude armar las zonas: " + e.message);
   const only = w ? [/oro|xau|gold/.test(w) ? "XAU" : /btc|bitcoin/.test(w) ? "BTC" : /sol/.test(w) ? "SOL" : /nasdaq|nq/.test(w) ? "NQ" : "YM"] : null;
   const sn = sessionOf();
   return radarAll(Date.now(), only).then((r) => statusText(r, "🧭 **Radar ahora** · " + horaPR(Date.now()) + " PR" + (sn ? " · sesión " + sn.name : " · fuera de Asia, Londres y Nueva York (no se mandan avisos)"))).catch((e) => "No pude armar el radar: " + e.message);
