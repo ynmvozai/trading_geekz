@@ -8,7 +8,7 @@ import { idxBars } from "./chart.js";
 import { sesPost, SES } from "./sesionny.js";
 import { structure, orderBlock, fvgs } from "./lectura.js";
 import { feed } from "./market.js";
-import { walletFlow, hlStatus, HP } from "./hyper.js";
+import { walletFlow, hlStatus } from "./hyper.js";
 import { kvGet, kvSet } from "./store.js";
 import { etParts, log } from "./util.js";
 
@@ -22,7 +22,7 @@ export const SESS = [
 ];
 export const RMKTS = ["NQ", "YM", "XAU", "BTC", "SOL"];
 const MN = { NQ: "Nasdaq", YM: "Dow", XAU: "Oro", BTC: "Bitcoin", SOL: "Solana" };
-const LVN = { "D+": "alto diario (ayer)", "D-": "mínimo diario (ayer)", "W+": "alto semanal (semana pasada)", "W-": "mínimo semanal (semana pasada)", "M+": "alto mensual (mes pasado)", "M-": "mínimo mensual (mes pasado)" };
+const LVN = { "D+": "alto de ayer", "D-": "mínimo de ayer", "W+": "alto semanal", "W-": "mínimo semanal", "M+": "alto mensual", "M-": "mínimo mensual" };
 const UA = { "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Safari/537.36", accept: "application/json" };
 
 // ---------- fechas de Nueva York ----------
@@ -102,62 +102,48 @@ export function analyze(K, now = Date.now()) {
   return { p, band, avgRange, items, last: K.at(-1)[0] };
 }
 
-// ---------- texto ----------
+// ---------- texto (v4.53: formato corto, sin rangos ni notas) ----------
 const fmt = (m, v) => Number(v).toLocaleString("en-US", { maximumFractionDigits: SYMS[m] ? SYMS[m].dec : 2, minimumFractionDigits: 0 });
-const pc = (x) => (x >= 0 ? "+" : "−") + Math.abs(x * 100).toFixed(2) + "%";
-const comps = (m, it) => {
-  const L = [], s = it.sweep, o = it.setup, buy = it.lv.side === "L";
-  if (s) L.push("🧹 Barrido de liquidez: mecha " + fmt(m, s.wick) + ", cerró de vuelta en " + fmt(m, s.close));
-  if (o) {
-    L.push("🧱 OB " + (buy ? "alcista " : "bajista ") + fmt(m, o.ob.bot) + "–" + fmt(m, o.ob.top) + (o.ev ? " (" + o.ev.type + ")" : ""));
-    if (o.fvg) L.push("➕ con FVG sin llenar " + fmt(m, o.fvg.bot) + "–" + fmt(m, o.fvg.top));
-    if (o.vol) L.push("🔊 la vela siguiente al OB trajo " + o.vol.rel.toFixed(1) + "× el volumen normal");
-  }
-  return L;
-};
+const pct = (x) => Math.abs(x * 100).toFixed(2) + "%";
+const sesName = (now) => { const sn = sessionOf(now); return sn ? " · " + sn.name : ""; };
+const lado = (it) => (it.lv.side === "L" ? "COMPRA" : "VENTA");
+const dot = (it) => (it.lv.side === "L" ? "🟢" : "🔴");
+export const tags = (it) => [it.sweep && "Barrido", it.setup && "OB", it.setup && it.setup.fvg && "FVG", it.setup && it.setup.vol && "Volumen"].filter(Boolean).join(" + ");
+const pie = (m, p, now) => "Precio " + fmt(m, p) + " · " + horaPR(now) + sesName(now);
 export function alertText(m, it, p, now = Date.now()) {
-  const sn = sessionOf(now), buy = it.lv.side === "L", L = [(buy ? "🟢 " : "🔴 ") + MN[m] + " en el " + LVN[it.lv.id] + " · nivel " + fmt(m, it.lv.px) + " · precio " + fmt(m, p) + " (15m) · " + horaPR(now) + " PR" + (sn ? " · sesión " + sn.name : "")];
-  L.push(...comps(m, it));
-  L.push("Lado del setup: " + (buy ? "compra (rebote desde mínimo)" : "venta (rechazo desde alto)"));
-  L.push("-# Información, no señal de entrada: ninguna regla de nivel + barrido pasó la prueba con costo. La decisión es tuya.");
-  return L.join("\n");
+  return dot(it) + " **" + MN[m] + " · " + lado(it) + "** en el **" + LVN[it.lv.id] + "** (" + fmt(m, it.lv.px) + ")\n" + tags(it) + "\n" + pie(m, p, now);
 }
 export function arriveText(m, it, p, now = Date.now()) {
-  const sn = sessionOf(now);
-  return "📍 " + MN[m] + " llegó al " + LVN[it.lv.id] + " · nivel " + fmt(m, it.lv.px) + " · precio " + fmt(m, p) + " (" + pc(it.dist) + ") · " + horaPR(now) + " PR" + (sn ? " · sesión " + sn.name : "");
+  return "📍 **" + MN[m] + "** tocó el **" + LVN[it.lv.id] + "** (" + fmt(m, it.lv.px) + ")\n" + pie(m, p, now);
 }
+// Una línea por mercado: en qué zona está, o cuál es la más cercana y a qué %.
 export function statusText(res, title) {
   const L = [title];
   for (const m of RMKTS) {
     const r = res[m];
-    if (!r || r.err) { L.push("⚪ " + MN[m] + " · sin dato (" + ((r && r.err) || "?") + ")"); continue; }
-    const at = r.items.filter((i) => i.near), rec = r.items.filter((i) => i.touched && !i.near), act = r.items.filter((i) => i.active);
-    if (at.length || rec.length) {
-      L.push((at.length ? "📍 **" : "🕘 **") + MN[m] + " " + fmt(m, r.p) + "**" + (at.length ? " · EN " + at.map((i) => LVN[i.lv.id] + " " + fmt(m, i.lv.px)).join(" y ") : "") + (rec.length ? " · tocó " + rec.map((i) => LVN[i.lv.id] + " " + fmt(m, i.lv.px) + " hace " + i.ago + " min").join(" y ") : ""));
-      const seen = new Set();
-      for (const i of act) { const c = comps(m, i).join(" · "); if (c && !seen.has(c)) { seen.add(c); L.push("   " + (i.lv.side === "L" ? "🟢" : "🔴") + " " + c); } }
-    } else {
-      const up = r.items.filter((i) => i.lv.px > r.p).sort((a, b) => a.lv.px - b.lv.px)[0], dn = r.items.filter((i) => i.lv.px < r.p).sort((a, b) => b.lv.px - a.lv.px)[0];
-      L.push("⚪ " + MN[m] + " " + fmt(m, r.p) + " · fuera de niveles" + (up ? " · arriba " + LVN[up.lv.id] + " " + fmt(m, up.lv.px) + " (" + pc(up.dist) + ")" : "") + (dn ? " · abajo " + LVN[dn.lv.id] + " " + fmt(m, dn.lv.px) + " (" + pc(dn.dist) + ")" : ""));
-    }
+    if (!r || r.err) { L.push("⚪ **" + MN[m] + "** · sin dato"); continue; }
+    const at = r.items.filter((i) => i.near), act = r.items.find((i) => i.active && (i.near || i.touched));
+    const near = r.items.slice().sort((a, b) => Math.abs(a.dist) - Math.abs(b.dist))[0];
+    let t = at.length ? "📍 **" + MN[m] + " " + fmt(m, r.p) + "** · en el " + at.map((i) => LVN[i.lv.id]).join(" y ")
+      : "⚪ **" + MN[m] + " " + fmt(m, r.p) + "** · lejos de zonas" + (near ? " (" + LVN[near.lv.id] + " a " + pct(near.dist) + ")" : "");
+    if (act) t += " · " + dot(act) + " " + lado(act) + ": " + tags(act);
+    L.push(t);
   }
-  L.push("-# Niveles: máx./mín. de ayer, de la semana pasada y del mes pasado. Setups: barrido, OB, OB+FVG, OB+volumen, en 15m.");
-  L.push("-# Wallets (Hyperliquid, BTC y SOL): " + hlStatus());
+  L.push("-# Wallets: " + hlStatus());
   return L.join("\n");
 }
 
-// Tablero de zonas: cada nivel con lo cerca que está en % (el más cercano primero). Solo a pedido: "radar zonas" en #agent (no se publica solo).
+// Zonas con lo cerca que está cada una en % (la más cercana primero). Solo a pedido: "radar zonas" en #agent.
 export const ZMKTS = ["YM", "XAU", "NQ"];
 export function zonesText(res, title) {
   const L = [title];
   for (const m of ZMKTS) {
     const r = res[m];
-    if (!r || r.err) { L.push("⚪ **" + MN[m] + "** · sin dato (" + ((r && r.err) || "?") + ")"); continue; }
+    if (!r || r.err) { L.push("⚪ **" + MN[m] + "** · sin dato"); continue; }
     L.push("**" + MN[m] + " " + fmt(m, r.p) + "**");
     for (const i of r.items.slice().sort((a, b) => Math.abs(a.dist) - Math.abs(b.dist)))
-      L.push((i.near ? "📍 " : i.lv.px > r.p ? "🔺 " : "🔻 ") + LVN[i.lv.id] + " " + fmt(m, i.lv.px) + " · " + (i.near ? "EN la zona (" : "a ") + Math.abs(i.dist * 100).toFixed(2) + "% " + (i.lv.px > r.p ? "arriba" : "abajo") + (i.near ? ")" : ""));
+      L.push((i.near ? "📍 " : i.lv.px > r.p ? "🔺 " : "🔻 ") + LVN[i.lv.id] + " " + fmt(m, i.lv.px) + " · " + (i.near ? "en la zona" : "a " + pct(i.dist)));
   }
-  L.push("-# Zonas: máx./mín. de ayer, de la semana pasada y del mes pasado. El % es la distancia del precio a cada zona.");
   return L.join("\n");
 }
 
@@ -214,7 +200,9 @@ export function bigOrders(m, it, band, now = Date.now(), list = feed) {
   const want = it.lv.side === "L" ? "buy" : "sell", zone = Math.max(band * 3, Math.abs(it.lv.px) * 0.0015);
   return list.filter((o) => o.sym === m && o.side === want && o.usd >= RP.bigUsd && o.t >= now - RP.bigMin * 60000 && Math.abs(o.price - it.lv.px) <= zone).sort((a, b) => b.usd - a.usd)[0] || null;
 }
-export const aplusText = (m, it, o) => "⭐ **A++** " + MN[m] + " · " + (o.side === "buy" ? "compra" : "venta") + " de " + (o.usd / 1e6).toFixed(1) + " millones a " + fmt(m, o.price) + " (" + horaPR(o.t) + " PR) justo en el " + LVN[it.lv.id] + " " + fmt(m, it.lv.px) + (it.sweep ? " con barrido" : "") + (it.setup ? " y OB" + (it.setup.fvg ? "+FVG" : "") + (it.setup.vol ? "+volumen" : "") : "") + "\n-# Orden real de Binance (≥ $5M). Información, no señal: la confluencia con órdenes aún no se ha medido.";
+const usdM = (u) => "$" + (u / 1e6).toFixed(1) + "M";
+const aHead = (m, it) => "⭐ **A++ " + MN[m] + " · " + lado(it) + "** en el **" + LVN[it.lv.id] + "** (" + fmt(m, it.lv.px) + ")\n";
+export const aplusText = (m, it, o) => aHead(m, it) + "Orden de " + (o.side === "buy" ? "compra" : "venta") + " de " + usdM(o.usd) + " ahí";
 
 // La misma wallet con $3M o más NETOS a favor del setup dentro de la zona, en la última hora (Hyperliquid: ahí cada operación trae la wallet).
 const zoneOf = (it, band) => Math.max(band * 3, Math.abs(it.lv.px) * 0.0015);
@@ -223,7 +211,7 @@ export function walletBig(m, it, band, now = Date.now(), store) {
   return walletFlow(m, it.lv.side === "L" ? "buy" : "sell", it.lv.px, zoneOf(it, band), now, store);
 }
 const shortW = (w) => w.length > 12 ? w.slice(0, 6) + "…" + w.slice(-4) : w;
-export const walletText = (m, it, w) => "⭐ **A++** " + MN[m] + " · la misma wallet (" + shortW(w.wallet) + ") " + (w.side === "buy" ? "compró" : "vendió") + " " + (w.usd / 1e6).toFixed(1) + " millones netos cerca de " + fmt(m, w.price) + " en la última hora, justo en el " + LVN[it.lv.id] + " " + fmt(m, it.lv.px) + (it.sweep ? " con barrido" : "") + (it.setup ? " y OB" + (it.setup.fvg ? "+FVG" : "") + (it.setup.vol ? "+volumen" : "") : "") + "\n-# Wallet real de Hyperliquid (≥ $" + HP.walletUsd / 1e6 + "M netos: compras menos ventas). Información, no señal: esta confluencia aún no se ha medido.";
+export const walletText = (m, it, w) => aHead(m, it) + "Una wallet " + (w.side === "buy" ? "compró " : "vendió ") + usdM(w.usd) + " ahí (" + shortW(w.wallet) + ")";
 
 // ---------- publicación ----------
 export const RN = { err: "", sent: 0 };
@@ -280,8 +268,8 @@ export function radarCommand(ql, admin = false) {
     if (/^res/.test(w)) { kvSet("sesQuiet", !on); return Promise.resolve("Resúmenes programados de #sesion-ny " + (on ? "encendidos (9:00 AM, apertura, cada hora y cierre)." : "apagados: el canal solo habla cuando el precio llega a una zona.")); }
     kvSet("radarOff", !on); return Promise.resolve("Radar NY " + (on ? "encendido" : "apagado") + ".");
   }
-  if (w === "zonas") return radarAll(Date.now(), ZMKTS).then((r) => zonesText(r, "🗺️ **Zonas ahora** · " + horaPR(Date.now()) + " PR")).catch((e) => "No pude armar las zonas: " + e.message);
+  if (w === "zonas") return radarAll(Date.now(), ZMKTS).then((r) => zonesText(r, "🗺️ **Zonas** · " + horaPR(Date.now()))).catch((e) => "No pude armar las zonas: " + e.message);
   const only = w ? [/oro|xau|gold/.test(w) ? "XAU" : /btc|bitcoin/.test(w) ? "BTC" : /sol/.test(w) ? "SOL" : /nasdaq|nq/.test(w) ? "NQ" : "YM"] : null;
   const sn = sessionOf();
-  return radarAll(Date.now(), only).then((r) => statusText(r, "🧭 **Radar ahora** · " + horaPR(Date.now()) + " PR" + (sn ? " · sesión " + sn.name : " · fuera de Asia, Londres y Nueva York (no se mandan avisos)"))).catch((e) => "No pude armar el radar: " + e.message);
+  return radarAll(Date.now(), only).then((r) => statusText(r, "🧭 **Radar** · " + horaPR(Date.now()) + (sn ? " · " + sn.name : " · fuera de sesión"))).catch((e) => "No pude armar el radar: " + e.message);
 }

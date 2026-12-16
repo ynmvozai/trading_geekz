@@ -35,7 +35,7 @@ export function walletFlow(sym, side, lvPx, zone, now = Date.now(), store = acc)
   }
   return best;
 }
-export const hlStatus = (now = Date.now()) => HL.up ? "conectado · " + acc.size + " wallets vistas en los últimos " + HP.keepMin + " min" : "sin conexión" + (HL.err ? " (" + HL.err + ")" : "");
+export const hlStatus = () => (HL.up ? "conectado" : "sin conexión");
 
 export function hyperStart() {
   let ws = null, wait = 2000, ping = null, lastMsg = 0;

@@ -90,17 +90,17 @@ test("órdenes grandes: solo cripto, ≥ $5M, a favor, dentro de la zona y de la
   assert.equal(R.bigOrders("BTC", hi, band, NOW, [o("sell", 5e6, 109.8)]).side, "sell");
   assert.equal(R.bigOrders("XAU", lo, band, NOW, [{ ...o("buy", 6e6, 90.5), sym: "XAU" }]), null);   // oro no es cripto
   const t = R.aplusText("BTC", { lv: lo.lv, sweep: {}, setup: { fvg: {}, vol: {} } }, o("buy", 6.2e6, 90.5));
-  assert.match(t, /A\+\+/); assert.match(t, /6\.2 millones/); assert.match(t, /barrido y OB\+FVG\+volumen/);
+  assert.match(t, /A\+\+ Bitcoin · COMPRA/); assert.match(t, /Orden de compra de \$6\.2M ahí/); assert.equal(t.split("\n").length, 2);
 });
 
 test("texto: estado y alerta en español con nivel, barrido, OB, FVG y volumen", () => {
   const r = R.analyze(serie(), NOW), it = r.items.find((i) => i.lv.id === "D-");
   const a = R.alertText("NQ", it, r.p, NOW);
-  assert.match(a, /Nasdaq en el mínimo diario/);
-  assert.match(a, /Barrido de liquidez/); assert.match(a, /OB alcista/); assert.match(a, /FVG sin llenar/); assert.match(a, /× el volumen/);
-  assert.match(a, /no señal/); assert.match(a, /11:00 AM PR · sesión Nueva York/);
+  assert.match(a, /Nasdaq · COMPRA\*\* en el \*\*mínimo de ayer\*\* \(90\)/);
+  assert.match(a, /Barrido \+ OB \+ FVG \+ Volumen/); assert.equal(a.split("\n").length, 3);
+  assert.match(a, /11:00 AM · Nueva York/);
   const s = R.statusText({ NQ: r, YM: { err: "sin red" } }, "T");
-  assert.match(s, /tocó .*mínimo diario \(ayer\) 90 hace/); assert.match(s, /Dow · sin dato/); assert.match(s, /OB alcista/);
+  assert.match(s, /Nasdaq [\d.,]+\*\* · /); assert.match(s, /Dow\*\* · sin dato/); assert.match(s, /COMPRA: Barrido \+ OB/); assert.doesNotMatch(a + s, /CHoCH|no señal|–/);
   assert.doesNotMatch(a + s, /\bAI\b|\bIA\b/);
 });
 
@@ -128,7 +128,7 @@ test("misma wallet: $3M o más netos en la zona (Hyperliquid) → A++; creadores
   assert.equal(R.walletBig("BTC", hi, r.band, NOW, st), null);
   assert.equal(R.walletBig("XAU", lo, r.band, NOW, st), null);
   assert.equal(H.walletFlow("SOL", "buy", 90, 5, NOW, st), null);
-  const t = R.walletText("BTC", lo, w); assert.match(t, /A\+\+/); assert.match(t, /misma wallet/); assert.match(t, /compró 3\.2 millones netos/); assert.match(t, /Hyperliquid/);
+  const t = R.walletText("BTC", lo, w); assert.match(t, /A\+\+ Bitcoin · COMPRA/); assert.match(t, /Una wallet compró \$3\.2M ahí/);
   H.hlPrune(NOW + 3 * 3600000, st); assert.equal(st.size, 0);
 });
 
@@ -143,8 +143,8 @@ test("cerca del nivel = una banda: a dos bandas ya no dice EN", () => {
 test("tablero de zonas: Dow, Oro y Nasdaq con la distancia en % a cada zona", () => {
   const r = R.analyze(serie(), NOW), t = R.zonesText({ NQ: r, YM: r, XAU: { err: "sin red" } }, "T");
   assert.match(t, /\*\*Dow /); assert.match(t, /\*\*Nasdaq /); assert.match(t, /Oro\*\* · sin dato/);
-  assert.match(t, /mínimo diario \(ayer\) 90 · a \d+\.\d\d% abajo/);
-  assert.equal((t.match(/%/g) || []).length, 9);   // 4 zonas × 2 mercados + la nota
+  assert.match(t, /mínimo de ayer 90 · a \d+\.\d\d%/);
+  assert.ok((t.match(/%/g) || []).length >= 6);
   assert.ok(R.radarCommand("radar zonas") instanceof Promise);
 });
 
@@ -157,5 +157,5 @@ test("mensual: alto y mínimo del mes pasado entran como zonas M+ y M−", () =>
   const K = serie(); K.month = { ym: "2026-11", h: 130, l: 50 };
   const r = R.analyze(K, NOW), ids = r.items.map((i) => i.lv.id);
   assert.ok(ids.includes("M+") && ids.includes("M-"));
-  assert.match(R.arriveText("XAU", r.items.find((i) => i.lv.id === "M-"), r.p, NOW), /mínimo mensual \(mes pasado\)/);
+  assert.match(R.arriveText("XAU", r.items.find((i) => i.lv.id === "M-"), r.p, NOW), /tocó el \*\*mínimo mensual\*\*/);
 });

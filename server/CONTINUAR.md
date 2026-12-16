@@ -397,3 +397,8 @@ Revisión de canales (lunes 19 oct): #sesion-ny 126 mensajes en 8 h (54 ballenas
 - Zonas nuevas M+ / M− = alto y mínimo del mes calendario pasado (velas diarias: Binance 1d para oro/BTC/SOL, Yahoo 1d para Nasdaq/Dow; se guarda en memoria por mes). Si falla el dato mensual, el radar sigue con diario y semanal.
 - Avisos: por cada zona y sesión (Asia, Londres, NY) sale como máximo un "llegó al nivel" y un aviso de setup (barrido/OB). Antes podía repetir por cada barrido u OB nuevo.
 - Sin tablero automático (v4.51). `radar` y `radar zonas` en #agent incluyen las mensuales.
+
+## v4.53 (16 dic 2026) · Mensajes del Radar en formato corto
+- Llegada: "📍 **Oro** tocó el **mínimo de ayer** (3,677)" + "Precio · hora · sesión". Setup: "🟢 **Nasdaq · COMPRA** en el **mínimo semanal** (…)" + "Barrido + OB + FVG" + precio. A++: 2 líneas (orden $XM o wallet $XM).
+- Sin rangos de OB/FVG, sin CHoCH, sin múltiplo de volumen, sin notas grises. Niveles: "alto/mínimo de ayer", "semanal", "mensual".
+- `radar` = una línea por mercado (en zona / lejos con la más cercana en %), y al final "Wallets: conectado/sin conexión".
