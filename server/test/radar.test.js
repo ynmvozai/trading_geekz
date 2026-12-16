@@ -147,3 +147,15 @@ test("tablero de zonas: Dow, Oro y Nasdaq con la distancia en % a cada zona", ()
   assert.equal((t.match(/%/g) || []).length, 9);   // 4 zonas × 2 mercados + la nota
   assert.ok(R.radarCommand("radar zonas") instanceof Promise);
 });
+
+test("mensual: alto y mínimo del mes pasado entran como zonas M+ y M−", () => {
+  const D = []; for (let d = 1; d <= 30; d++) D.push(["2026-11-" + String(d).padStart(2, "0"), 100 + d, 80 - d]);
+  D.push(["2026-12-01", 999, 1], ["2026-10-31", 999, 1]);
+  const mo = R.monthOf(D, Date.UTC(2026, 11, 16, 15));
+  assert.deepEqual(mo, { ym: "2026-11", h: 130, l: 50 });
+  assert.equal(R.monthOf(D.slice(0, 5), Date.UTC(2026, 11, 16, 15)), null);   // pocos días: no se inventa
+  const K = serie(); K.month = { ym: "2026-11", h: 130, l: 50 };
+  const r = R.analyze(K, NOW), ids = r.items.map((i) => i.lv.id);
+  assert.ok(ids.includes("M+") && ids.includes("M-"));
+  assert.match(R.arriveText("XAU", r.items.find((i) => i.lv.id === "M-"), r.p, NOW), /mínimo mensual \(mes pasado\)/);
+});

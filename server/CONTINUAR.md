@@ -392,3 +392,8 @@ Revisión de canales (lunes 19 oct): #sesion-ny 126 mensajes en 8 h (54 ballenas
 - `radar zonas` en #agent lo muestra al momento.
 
 ## v4.51 (16 dic) · Se quita el tablero de zonas automático de #sesion-ny (Yasser no lo quiere). Queda solo `radar zonas` a pedido.
+
+## v4.52 (16 dic 2026) · Radar: zonas mensuales + un aviso por zona y por sesión
+- Zonas nuevas M+ / M− = alto y mínimo del mes calendario pasado (velas diarias: Binance 1d para oro/BTC/SOL, Yahoo 1d para Nasdaq/Dow; se guarda en memoria por mes). Si falla el dato mensual, el radar sigue con diario y semanal.
+- Avisos: por cada zona y sesión (Asia, Londres, NY) sale como máximo un "llegó al nivel" y un aviso de setup (barrido/OB). Antes podía repetir por cada barrido u OB nuevo.
+- Sin tablero automático (v4.51). `radar` y `radar zonas` en #agent incluyen las mensuales.

@@ -22,7 +22,7 @@ export const SESS = [
 ];
 export const RMKTS = ["NQ", "YM", "XAU", "BTC", "SOL"];
 const MN = { NQ: "Nasdaq", YM: "Dow", XAU: "Oro", BTC: "Bitcoin", SOL: "Solana" };
-const LVN = { "D+": "alto diario (ayer)", "D-": "mínimo diario (ayer)", "W+": "alto semanal (semana pasada)", "W-": "mínimo semanal (semana pasada)" };
+const LVN = { "D+": "alto diario (ayer)", "D-": "mínimo diario (ayer)", "W+": "alto semanal (semana pasada)", "W-": "mínimo semanal (semana pasada)", "M+": "alto mensual (mes pasado)", "M-": "mínimo mensual (mes pasado)" };
 const UA = { "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Safari/537.36", accept: "application/json" };
 
 // ---------- fechas de Nueva York ----------
@@ -52,6 +52,8 @@ export function levelsOf(K, now = Date.now()) {
   if (pd) { out.push({ id: "D+", side: "H", px: days.get(pd).h, from: pd }, { id: "D-", side: "L", px: days.get(pd).l, from: pd }); }
   // semana pasada solo si hay una semana completa de datos (≥ 300 velas de 15 min ≈ 3+ días)
   if (pw && wks.get(pw).n >= 300) out.push({ id: "W+", side: "H", px: wks.get(pw).h, from: pw }, { id: "W-", side: "L", px: wks.get(pw).l, from: pw });
+  // mes pasado: viene aparte (velas diarias), porque 15 min no cubre un mes entero
+  if (K.month && isFinite(K.month.h) && isFinite(K.month.l)) out.push({ id: "M+", side: "H", px: K.month.h, from: K.month.ym }, { id: "M-", side: "L", px: K.month.l, from: K.month.ym });
   const ranges = dKeys.slice(-10).map((d) => days.get(d).h - days.get(d).l).filter((x) => x > 0);
   const avg = ranges.length ? ranges.reduce((s, x) => s + x, 0) / ranges.length : 0;
   return { levels: out, band: avg * RP.band, avgRange: avg, today };
@@ -139,7 +141,7 @@ export function statusText(res, title) {
       L.push("⚪ " + MN[m] + " " + fmt(m, r.p) + " · fuera de niveles" + (up ? " · arriba " + LVN[up.lv.id] + " " + fmt(m, up.lv.px) + " (" + pc(up.dist) + ")" : "") + (dn ? " · abajo " + LVN[dn.lv.id] + " " + fmt(m, dn.lv.px) + " (" + pc(dn.dist) + ")" : ""));
     }
   }
-  L.push("-# Niveles: máx./mín. del día anterior y de la semana pasada (hora de NY). Setups: barrido, OB, OB+FVG, OB+volumen, en 15m.");
+  L.push("-# Niveles: máx./mín. de ayer, de la semana pasada y del mes pasado. Setups: barrido, OB, OB+FVG, OB+volumen, en 15m.");
   L.push("-# Wallets (Hyperliquid, BTC y SOL): " + hlStatus());
   return L.join("\n");
 }
@@ -155,7 +157,7 @@ export function zonesText(res, title) {
     for (const i of r.items.slice().sort((a, b) => Math.abs(a.dist) - Math.abs(b.dist)))
       L.push((i.near ? "📍 " : i.lv.px > r.p ? "🔺 " : "🔻 ") + LVN[i.lv.id] + " " + fmt(m, i.lv.px) + " · " + (i.near ? "EN la zona (" : "a ") + Math.abs(i.dist * 100).toFixed(2) + "% " + (i.lv.px > r.p ? "arriba" : "abajo") + (i.near ? ")" : ""));
   }
-  L.push("-# Zonas: máx./mín. de ayer y de la semana pasada. El % es la distancia del precio a cada zona.");
+  L.push("-# Zonas: máx./mín. de ayer, de la semana pasada y del mes pasado. El % es la distancia del precio a cada zona.");
   return L.join("\n");
 }
 
@@ -169,6 +171,25 @@ async function yahoo15(m) {
   const q = x.indicators.quote[0];
   return x.timestamp.map((t, i) => [t * 1000, q.open[i], q.high[i], q.low[i], q.close[i], q.volume && q.volume[i] != null ? q.volume[i] : null]).filter((b) => b.slice(1, 5).every((v) => v != null && isFinite(v)));
 }
+// Alto y mínimo del mes calendario pasado, con velas diarias. Se guarda por mercado y por mes.
+export function monthOf(D, now = Date.now()) {   // D: [[fecha "YYYY-MM-DD", alto, mínimo]]
+  const d = new Date(nyDate(now) + "T12:00:00Z"); d.setUTCDate(0); const ym = d.toISOString().slice(0, 7);
+  const x = D.filter((r) => r[0].slice(0, 7) === ym && isFinite(r[1]) && isFinite(r[2]));
+  return x.length >= 10 ? { ym, h: Math.max(...x.map((r) => r[1])), l: Math.min(...x.map((r) => r[2])) } : null;
+}
+const mCache = {};
+async function monthHL(m, now) {
+  const key = nyDate(now).slice(0, 7); if (mCache[m] && mCache[m].key === key) return mCache[m].v;
+  let D;
+  if (m === "NQ" || m === "YM") {
+    const r = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(m === "NQ" ? "NQ=F" : "YM=F") + "?interval=1d&range=3mo", { headers: UA, signal: AbortSignal.timeout(15000) });
+    if (!r.ok) throw new Error("Yahoo HTTP " + r.status);
+    const j = await r.json(), x = j.chart.result[0], q = x.indicators.quote[0];
+    D = x.timestamp.map((t, i) => [nyDate(t * 1000), q.high[i], q.low[i]]).filter((r) => r[1] != null && r[2] != null);
+  } else D = (await klinesRaw(SYMS[m].label, "1d", 70)).map((k) => [new Date(k[0]).toISOString().slice(0, 10), +k[2], +k[3]]);
+  const v = monthOf(D, now); if (v) mCache[m] = { key, v };
+  return v;
+}
 export async function k15(m, now = Date.now()) {
   let K;
   if (m === "NQ" || m === "YM") {
@@ -177,6 +198,7 @@ export async function k15(m, now = Date.now()) {
   } else K = (await klinesRaw(SYMS[m].label, "15m", 1500)).map((k) => [k[0], +k[1], +k[2], +k[3], +k[4], +k[5]]);
   K = K.filter((k) => k[0] + RP.tf <= now);
   if (K.length < 60) throw new Error("pocas velas");
+  try { K.month = await monthHL(m, now); } catch (e) { log("Radar", m, "mensual:", e.message); }
   return K;
 }
 export async function radarAll(now = Date.now(), only = null) {
@@ -214,7 +236,7 @@ const lastRes = {};   // último análisis por mercado (para revisar las órdene
 // Cada minuto, dentro de Asia, Londres o Nueva York. El canal solo habla cuando el precio llega a un nivel (nada de tableros programados).
 export async function radarTick(now = Date.now()) {
   if (!(ENV.hooks.sesion || (ENV.botToken && ENV.sesionChannelId)) || kvGet("radarOff", false) || !inWindow(now)) return;
-  const s = state(now), boundary = Math.floor(now / RP.tf) * RP.tf;
+  const s = state(now), boundary = Math.floor(now / RP.tf) * RP.tf, sid = (sessionOf(now) || {}).id;
   try {
     for (const m of RMKTS) {
       if (s.last[m] >= boundary || now - boundary < 20000) continue;   // una revisión por vela, con 20 s de margen
@@ -222,10 +244,8 @@ export async function radarTick(now = Date.now()) {
       if (r.last + RP.tf < boundary) continue;   // la vela nueva aún no aparece: se reintenta
       s.last[m] = boundary; lastRes[m] = r;
       for (const it of r.items) {
-        const k = m + "|" + it.lv.id, news = [];
-        if (it.sweep && !s.done[k + "|sw|" + it.sweep.t]) { s.done[k + "|sw|" + it.sweep.t] = 1; news.push("sw"); }
-        if (it.setup && !s.done[k + "|ob|" + it.setup.ob.t]) { s.done[k + "|ob|" + it.setup.ob.t] = 1; news.push("ob"); }
-        if (news.length) { s.done[k + "|arr"] = 1; kvSet("radarNy", s); logSetup(m, it, r.p, now); await post(alertText(m, it, r.p, now)); }
+        const k = m + "|" + it.lv.id + "|" + sid;   // una vez por zona y por sesión: un aviso de llegada y, si aparece, un aviso de setup
+        if ((it.sweep || it.setup) && !s.done[k + "|set"]) { s.done[k + "|set"] = 1; s.done[k + "|arr"] = 1; kvSet("radarNy", s); logSetup(m, it, r.p, now); await post(alertText(m, it, r.p, now)); }
         else if (it.touched && !s.done[k + "|arr"]) { s.done[k + "|arr"] = 1; kvSet("radarNy", s); await post(arriveText(m, it, r.p, now)); }
       }
     }
