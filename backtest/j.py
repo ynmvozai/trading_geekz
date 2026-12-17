@@ -2,6 +2,7 @@
 import json, os, sys, datetime as dt
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import f as F, h15 as H15
+F.COST.setdefault("SOL", ("pct", 0.001))   # Solana: velas de Binance (data.binance.vision), comisión 0,1 %
 NEAR = 0.0015; FAR = float(os.environ.get("FAR", "1e9")); MAXH = 24 * 3600
 SESS = [("asia", {6, 0, 1, 2, 3}, 20 * 60, 23 * 60), ("london", {0, 1, 2, 3, 4}, 2 * 60, 5 * 60), ("ny", {0, 1, 2, 3, 4}, 7 * 60, 12 * 60 + 30)]
 
