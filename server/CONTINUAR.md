@@ -410,7 +410,8 @@ Revisión de canales (lunes 19 oct): #sesion-ny 126 mensajes en 8 h (54 ballenas
   Reglas congeladas y código en la rama `backtest-c` (`backtest/REGLAS_J.md`, `backtest/j.py`, resultados en `backtest/resultados_j/`).
   **No pasa**: 2017–2021 −0,67R neto (3.934 trades; bruto −0,01), 2022–2026 −0,46R (4.069; bruto −0,05). Con zona estricta (±0,3 % del nivel): −0,73 / −0,40.
   Con Solana (Binance 5 min, sep 2020–oct 2026, comisión 0,1 %): SOL sola −0,31R (195 trades, 2020–21) y −0,43R (778, 2022–26); bruto ≈ 0. No pasa.
-  Bruto ≈ 0 = sin ventaja; los stops medianos son de 0,07 % del precio y el costo se come todo. En 1 min los stops serían aún más chicos: no se corrió.
+  Bruto ≈ 0 = sin ventaja; los stops medianos son de 0,07 % del precio y el costo se come todo.
+  En 1 min (Dukascopy 1m 2017–2026 vía GitHub Actions `backtest-j1m`, trades en rama `backtest-j1m-resultados`; SOL de Binance): 5 mercados −1,18R neto (3.481 trades, 2017–21) y −0,86R (4.071, 2022–26); bruto +0,04 / −0,02; stop mediano 0,04–0,05 %. Ningún mercado, sesión ni nivel da positivo neto (el mejor: Nasdaq 2022–26 −0,21R). **No pasa.** No relanzar.
 - Silencio de noche y fin de semana (Yasser marcó las 4 opciones, 17 dic): `quietHours()` en `src/util.js` = fuera de L–V 7:00 AM–5:30 PM hora de NY (8:00 AM–6:30 PM PR en invierno).
   No publican en ese tiempo (se sigue midiendo y guardando): #mega-ballenas, #wallet-tracking, ballenas del oro (#oro-índice) y sus "siguen…", Ai Crypto, #hibrido, VG QUANT (reenvío y resultado), cierres de #auto-trade, resultados de confirmación 15 min.
   Radar: Asia y Londres quitadas de `SESS` (solo NY 7:00 AM–12:30 PM ET). #lectura: se quitó la de 9:30 PM PR. Resumen semanal de #resultados: lunes 8:00 AM PR (antes domingo 6 PM).
