@@ -5,7 +5,7 @@ import { ENV, SYMS } from "./config.js";
 import { klinesRaw } from "./binance.js";
 import { botPostId, ensureChannel } from "./discord.js";
 import { kvGet, kvSet } from "./store.js";
-import { etParts, prParts, log } from "./util.js";
+import { etParts, prParts, log, quietHours } from "./util.js";
 
 const M5 = 300000, MIN = 60000;
 export const HB_SYMS = ["XAU", "BTC"];
@@ -175,7 +175,7 @@ export async function hbTick(now = Date.now()) {
         if (d.posted[key].ids.includes(e.id)) continue;
         d.posted[key].ids.push(e.id);
         const txt = evText(sym, e, sim);
-        if (txt) await botPostId(await chan(), txt).catch((x) => { HB.err = "Discord: " + x.message; });
+        if (txt && !quietHours()) await botPostId(await chan(), txt).catch((x) => { HB.err = "Discord: " + x.message; });
       }
       if (barClose >= win.end) { // sesión terminada: guardar trades y medir la dirección
         d.closed.unshift(...sim.closed.map((c) => ({ ...c, sym, ses: win.key })));

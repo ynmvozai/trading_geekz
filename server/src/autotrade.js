@@ -12,7 +12,7 @@ import { klinesRaw } from "./binance.js";
 import { botPostId, botFile, ensureChannel } from "./discord.js";
 import { renderChart } from "./chart.js";
 import { kvGet, kvSet } from "./store.js";
-import { etParts, log } from "./util.js";
+import { etParts, log, quietHours } from "./util.js";
 
 export const P = { minGap: 0.0005, life: 48, tapWin: 12, buf: 0.0005, minRisk: 0.0015, maxRisk: 0.012, m: 2, fee: 0.001, timeStop: 288 };
 export const AT_SYMS = ["BTC", "SOL", "XAU"];
@@ -103,6 +103,7 @@ async function postEntry(sym, tr) {
   } catch (e) { log("Auto-Trade gráfica:", e.message); }
 }
 async function postClose(sym, tr, d) {
+  if (quietHours()) return;   // v4.54
   const c = await chan(), ok = tr.rb > 0;
   const txt = (ok ? "✅ **Ganó** " : tr.how === "24 h" ? "⏳ **Cerró a las 24 h** " : "❌ **Tocó el stop** ") + NM[sym] + " · salida " + f(tr.exit, sym) +
     "\nResultado " + (tr.rb >= 0 ? "+" : "") + tr.rb.toFixed(2) + "R bruto · " + (tr.rn >= 0 ? "+" : "") + tr.rn.toFixed(2) + "R con comisión\n📊 " + atRecord(d);

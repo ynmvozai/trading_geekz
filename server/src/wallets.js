@@ -6,7 +6,7 @@ import { ENV } from "./config.js";
 import { postLong, hookStats } from "./discord.js";
 import { S } from "./market.js";
 import { kvGet, kvSet } from "./store.js";
-import { usd, splitLong, log } from "./util.js";
+import { usd, splitLong, log, quietHours } from "./util.js";
 
 export const W = { rpcErr: "", recibidos: 0, compras: 0, ventas: 0, avisos: 0, lastErr: "", hookId: "", lastSync: 0, lastEvent: 0 };
 const SOL_MINT = "So11111111111111111111111111111111111111112";
@@ -97,6 +97,7 @@ export function parseSwaps(tx, tracked, solPrice) {
 }
 
 async function send(txt) {
+  if (quietHours()) { log("Wallets (de noche, no se publica):", txt.split("\n")[0].slice(0, 80)); return; }
   try {
     if (ENV.hooks.wallets) await postLong(ENV.hooks.wallets, txt);
     else {

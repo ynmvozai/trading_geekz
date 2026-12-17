@@ -43,6 +43,6 @@ test("comando lectura: solo responde a 'lectura …'", () => {
 
 test("horario de publicación: 9:00 ET entre semana y 9:30 PM PR dom–jue", () => {
   assert.match(L.lecturaDue(Date.parse("2026-12-01T14:02:00Z")) || "", /^NY 2026-12-01/); // 9:02 ET martes
-  assert.match(L.lecturaDue(Date.parse("2026-12-02T01:31:00Z")) || "", /^10PM 2026-12-01/); // 9:31 PM PR martes
+  assert.equal(L.lecturaDue(Date.parse("2026-12-02T01:31:00Z")), null); // 9:31 PM PR martes: v4.54 ya no sale de noche
   assert.equal(L.lecturaDue(Date.parse("2026-12-05T14:02:00Z")), null); // sábado
 });

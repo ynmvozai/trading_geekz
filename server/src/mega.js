@@ -4,7 +4,7 @@ import { ENV, NAMES, SYMS, MEGA, MEGA_WIN_MS, LIQ, LIQ_WIN_MS } from "./config.j
 import { postLong, bot, hookStats } from "./discord.js";
 import { on, S } from "./market.js";
 import { Z, zDist, isBroken } from "./zones.js";
-import { usd, splitLong, log } from "./util.js";
+import { usd, splitLong, log, quietHours } from "./util.js";
 import { pf, ladoMin, lado, empuje } from "./friendly.js";
 
 export const MEGA_SYMS = ["BTC", "SOL"];
@@ -60,6 +60,7 @@ function zonaTxt(sym, price, side) {
 }
 
 async function send(txt, ping) {
+  if (quietHours()) { log("Mega (de noche, no se publica):", txt.split("\n")[0].slice(0, 80)); return; }
   const owner = ping ? (ENV.ownerIds[0] || bot.ownerId) : null;
   const content = txt + (owner ? "\n<@" + owner + ">" : "");
   try {

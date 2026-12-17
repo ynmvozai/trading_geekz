@@ -18,7 +18,7 @@ import { liveZones, zkey } from "./zones.js";
 import { S, feed, on } from "./market.js";
 import { klinesRaw } from "./binance.js";
 import { fiveMin } from "./estudio.js";
-import { log, px } from "./util.js";
+import { log, px, quietHours } from "./util.js";
 import { postLong, resPost } from "./discord.js";
 import { A } from "./alerts.js";
 import { sesMirror } from "./sesionny.js";
@@ -135,7 +135,7 @@ function c15Post(a) {
     "\n-# Regla fija en medición, no validada todavía. La decisión es tuya.").catch((e) => { C15.err = e.message; });
 }
 function c15Result(a) {
-  if (!a.confirmada) return;                                   // las no confirmadas solo se registran
+  if (!a.confirmada || quietHours()) return;                                   // las no confirmadas solo se registran
   const st = a.status === "acierta" ? "✅ Acertó" : a.status === "falla" ? "❌ Falló" : "⏳ Sin resolver a 24 h";
   resPost("📐 **Confirmación 15 min · " + NAMES[a.sym] + "** · " + SIDE(a.side) + " · zona " + px(a.lo, a.sym) + " – " + px(a.hi, a.sym) + " · " + st +
     (a.end_price != null ? " · precio " + px(a.end_price, a.sym) : "") + "\n-# Medición con regla fija. No es señal validada.").catch((e) => { C15.err = e.message; });

@@ -410,4 +410,7 @@ Revisión de canales (lunes 19 oct): #sesion-ny 126 mensajes en 8 h (54 ballenas
   Reglas congeladas y código en la rama `backtest-c` (`backtest/REGLAS_J.md`, `backtest/j.py`, resultados en `backtest/resultados_j/`).
   **No pasa**: 2017–2021 −0,67R neto (3.934 trades; bruto −0,01), 2022–2026 −0,46R (4.069; bruto −0,05). Con zona estricta (±0,3 % del nivel): −0,73 / −0,40.
   Bruto ≈ 0 = sin ventaja; los stops medianos son de 0,07 % del precio y el costo se come todo. En 1 min los stops serían aún más chicos: no se corrió.
-- Mensajes fuera de horario: ver la lista de emisores 24/7 en el reporte del 17 dic (mega-ballenas, wallets, ballenas de oro, Ai Crypto, lectura 9:30 PM, híbrido 10 PM, VG QUANT, cierres de auto-trade). Pendiente de que Yasser diga cuáles apagar.
+- Silencio de noche y fin de semana (Yasser marcó las 4 opciones, 17 dic): `quietHours()` en `src/util.js` = fuera de L–V 7:00 AM–5:30 PM hora de NY (8:00 AM–6:30 PM PR en invierno).
+  No publican en ese tiempo (se sigue midiendo y guardando): #mega-ballenas, #wallet-tracking, ballenas del oro (#oro-índice) y sus "siguen…", Ai Crypto, #hibrido, VG QUANT (reenvío y resultado), cierres de #auto-trade, resultados de confirmación 15 min.
+  Radar: Asia y Londres quitadas de `SESS` (solo NY 7:00 AM–12:30 PM ET). #lectura: se quitó la de 9:30 PM PR. Resumen semanal de #resultados: lunes 8:00 AM PR (antes domingo 6 PM).
+  Siguen a cualquier hora: avisos de fallo del sistema en #agent, respuestas a comandos, #diario-de-trades (trades de Yasser) y la edición de #sentimiento. Para quitar el silencio: kv `nocheOff = true`.

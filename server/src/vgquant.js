@@ -6,7 +6,7 @@
 import { kvGet, kvSet } from "./store.js";
 import { IDX, tvSym } from "./macro.js";
 import { S } from "./market.js";
-import { log } from "./util.js";
+import { log, quietHours } from "./util.js";
 import { ENV } from "./config.js";
 import { idxPost, resPost, botPostId } from "./discord.js";
 
@@ -110,6 +110,7 @@ const MK = (s) => ({ YM: "DJ30", NQ: "NQ", BTC: "BTC", SOL: "SOL", XAU: "Oro" })
 // v4.27: el resultado sale como RESPUESTA al aviso original en #indices-zonas (zona y resultado juntos). Si no se puede, va a #resultados.
 const setMsg = (id, msgId) => { const arr = list(), r = arr.find((x) => x.id === id); if (r) { r.msgId = msgId; save(arr); } };
 function vgResult(a) {
+  if (quietHours()) return;   // v4.54: el resultado queda guardado; de noche no se publica
   const st = a.status === "acierta" ? "✅ Acertó" : a.status === "falla" ? "❌ Falló (cerró fuera de la zona)" : "⏳ Sin resolver a 24 h";
   const txt = "📊 **Resultado · " + MK(a.sym) + " " + (a.tf || "") + "** · " + st + "\nPrecio final " + fmt(a.end_price) + " · máx " + fmt(a.max) + " · mín " + fmt(a.min) + (a.basis == null ? " · ⚠️ sin base" : "") + "\n-# Regla fija: 1 ancho de zona, 24 h. " + vgShort();
   if (a.msgId && ENV.botToken) { botPostId(ENV.indicesChannelId, txt, a.msgId).catch(() => resPost(txt).catch(() => {})); return; }
@@ -158,7 +159,7 @@ export function onVg(body) {
   const p = parseVg(raw);
   if (test) return { ok: p.ok, prueba: true, leido: p.ok ? p.alert : null, error: p.error };   // prueba: no registra ni publica
   let shown = raw; try { const j = JSON.parse(raw); if (j && typeof j.content === "string") shown = j.content.trim(); } catch {}   // v4.26: reenviar el texto, no el JSON
-  const fwd = (extra, recId) => (ENV.botToken ? botPostId(ENV.indicesChannelId, shown.slice(0, 1800) + extra).then((mid) => { if (recId && mid) setMsg(recId, mid); }) : idxPost(shown.slice(0, 1800) + extra))
+  const fwd = (extra, recId) => quietHours() ? Promise.resolve() : (ENV.botToken ? botPostId(ENV.indicesChannelId, shown.slice(0, 1800) + extra).then((mid) => { if (recId && mid) setMsg(recId, mid); }) : idxPost(shown.slice(0, 1800) + extra))
     .catch((e) => { VG.err = "indices-zonas: " + e.message; });
   // v4.25: alertas de precio de TradingView ("DJ30 Crossing 51,998.29") que comparten el webhook: no son VG QUANT; se ignoran sin publicar.
   if (!p.ok && /\b(Crossing|Cruce|Greater Than|Less Than)\b/i.test(raw)) { VG.ignored = (VG.ignored || 0) + 1; return { ok: true, ignorado: true }; }

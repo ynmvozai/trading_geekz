@@ -11,7 +11,8 @@ import { onDiario, startDiario } from "./diario.js";
 import { simStats } from "./alerts.js";
 import { onAgentMessage, dailyTick } from "./commands.js";
 import { startHttp, bootText, BOOT } from "./health.js";
-import { log, prParts } from "./util.js";
+import { log, prParts, setQuietKv } from "./util.js";
+setQuietKv(kvGet);
 import { startSentiment } from "./sentiment.js";
 import { startMacro } from "./macro.js";
 import { startMega, onLiq } from "./mega.js";
@@ -158,8 +159,8 @@ setInterval(() => {
   const pp = prParts();
   // Latido diario 8:00 AM
   if (pp.hour === 8 && pp.minute < 5 && kvGet("lastBeat") !== pp.date) { kvSet("lastBeat", pp.date); log(bootText("Buenos días · sistema vivo")); }   // v4.24: #agent en silencio (solo responde y avisa fallos)
-  // Resumen de resultados cada domingo 6:00 PM
-  if (pp.weekday === "Sun" && pp.hour === 18 && kvGet("lastWeekly") !== pp.date) {
+  // Resumen de resultados: lunes 8:00 AM PR (v4.54: antes domingo 6 PM; Yasser no quiere mensajes en fin de semana)
+  if (pp.weekday === "Mon" && pp.hour === 8 && kvGet("lastWeekly") !== pp.date) {
     kvSet("lastWeekly", pp.date);
     const txt = weeklyText(7);
     if (ENV.hooks.resultados) post(ENV.hooks.resultados, { content: txt.slice(0, 1990) }).catch(() => agent(txt));

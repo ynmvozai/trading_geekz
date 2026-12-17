@@ -26,6 +26,15 @@ export function prParts(t = Date.now()) {
 }
 
 // Hora de Nueva York (cambia sola con el horario de verano/invierno; Puerto Rico no cambia).
+// v4.54 (Yasser, 17 dic): de noche y en fin de semana no salen ballenas, wallets, Ai Crypto, híbrido, VG QUANT ni resultados.
+// Horario permitido: lunes a viernes, 7:00 AM – 5:30 PM hora de Nueva York (8:00 AM – 6:30 PM PR en invierno).
+// Lo que se mide se sigue guardando; solo no se publica. kv "nocheOff" = true quita el silencio.
+let _kvGet = null; export const setQuietKv = (f) => { _kvGet = f; };
+export function quietHours(t = Date.now()) {
+  if (_kvGet && _kvGet("nocheOff", false)) return false;
+  const e = etParts(t), m = e.hour * 60 + e.minute;
+  return !(["Mon", "Tue", "Wed", "Thu", "Fri"].includes(e.weekday) && m >= 7 * 60 && m < 17 * 60 + 30);
+}
 export function etParts(t = Date.now()) {
   const f = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short" });
   const o = {};

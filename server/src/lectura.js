@@ -162,7 +162,7 @@ async function chan() {
 export function lecturaDue(now = Date.now()) {
   const e = etParts(now), p = prParts(now);
   if (["Mon", "Tue", "Wed", "Thu", "Fri"].includes(e.weekday) && e.hour === 9 && e.minute < 5) return "NY " + e.date;
-  if (["Sun", "Mon", "Tue", "Wed", "Thu"].includes(p.weekday) && p.hour === 21 && p.minute >= 30 && p.minute < 35) return "10PM " + p.date;
+  // v4.54: ya no sale la lectura de las 9:30 PM (Yasser no quiere mensajes de noche)
   return null;
 }
 export async function lecturaTick(now = Date.now()) {

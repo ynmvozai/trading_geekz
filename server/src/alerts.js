@@ -5,7 +5,7 @@ import { S, on } from "./market.js";
 import { Z, nearZone, nearR, proxNear, prox, zDist, zkey, isBroken, checkBroken } from "./zones.js";
 import { againstBias, biasOf, minStop } from "./bias.js";
 import { kvGet, kvSet, feedSetAlert } from "./store.js";
-import { usd, px, sideEs, prParts } from "./util.js";
+import { usd, px, sideEs, prParts, quietHours } from "./util.js";
 import { recordAlert } from "./results.js";
 import { sesMirror, inWindow } from "./sesionny.js";
 import { pf, dot, cerca, lado, ladoMin, flecha, espera, rango, niveles, empuje, animo } from "./friendly.js";
@@ -45,6 +45,7 @@ function onBig(o) {
   // Oro → #oro-índice (siempre), igual que antes.
   const hk = o.sym === "XAU" ? ENV.hooks.oro : null;
   if (!hk) { setAlert(o, "resumen horario"); return; }
+  if (quietHours()) { setAlert(o, "de noche"); return; }   // v4.54
   if (metaCorta(o.sym, z, o.zone >= 0 ? o.price : null)) { setAlert(o, "meta corta"); A.cortas = (A.cortas || 0) + 1; return; }   // v4.39: meta a menos de 1R → no se manda
   const gk = o.sym + "|" + o.side + "|" + zkey(z), g = groups.get(gk), now = Date.now();
   if (g && now - g.t < GROUP_MS) {
@@ -65,7 +66,7 @@ function flushGroup(gk, hk) {
   if (!g.n) return;
   const txt = "➕ " + (NAMES[g.sym] || g.sym) + ": siguen " + (g.side === "buy" ? "COMPRANDO" : "VENDIENDO") + " · +" + usd(g.usd) + " en " + g.n + (g.n === 1 ? " orden más" : " órdenes más") + " · " + pf(g.price, g.sym);
   groups.set(gk, { ...g, t: Date.now(), n: 0, usd: 0 });
-  if (A.paused) return;
+  if (A.paused || quietHours()) return;
   if (hk) post(hk, txt).then(() => A.sent++).catch(() => {});
 }
 
@@ -155,7 +156,7 @@ export function watchTick() {
 // ---------- Ai Crypto: señales con precio real (sin ejecutar) ----------
 export const sim = { open: [], closed: [] };
 function storeSim() { if (sim.closed.length > 500) sim.closed.length = 500; kvSet("sim", sim); }
-function simPost(txt) { if (ENV.hooks.aicrypto && !A.paused) post(ENV.hooks.aicrypto, txt).catch(() => {}); }
+function simPost(txt) { if (ENV.hooks.aicrypto && !A.paused && !quietHours()) post(ENV.hooks.aicrypto, txt).catch(() => {}); }
 export const simGradeOk = (g) => g === "A++" || g === "A";
 export function simZoneUsedToday(sm, sym, z, now) {
   const day = prParts(now).date, same = (t) => t.sym === sym && t.zname === z.name && t.lo === z.lo;

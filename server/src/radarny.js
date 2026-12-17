@@ -16,8 +16,7 @@ import { etParts, log } from "./util.js";
 // Asia 8:00–11:00 PM ET (dom–jue) · Londres 2:00–5:00 AM ET (lun–vie) · Nueva York 7:00 AM (previa) – 12:30 PM ET (lun–vie).
 export const RP = { band: 0.15, touchLook: 8, obFresh: 6, volRel: 1.5, volN: 20, tf: 900000, bigUsd: 5e6, bigMin: 60 };
 export const SESS = [
-  { id: "asia", name: "Asia", days: ["Sun", "Mon", "Tue", "Wed", "Thu"], from: 20 * 60, to: 23 * 60 },
-  { id: "london", name: "Londres", days: ["Mon", "Tue", "Wed", "Thu", "Fri"], from: 2 * 60, to: 5 * 60 },
+  // v4.54 (Yasser, 17 dic): Asia y Londres apagadas; el Radar solo habla en Nueva York.
   { id: "ny", name: "Nueva York", days: ["Mon", "Tue", "Wed", "Thu", "Fri"], from: 7 * 60, to: 12 * 60 + 30 },
 ];
 export const RMKTS = ["NQ", "YM", "XAU", "BTC", "SOL"];

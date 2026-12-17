@@ -70,8 +70,8 @@ test("sesiones (hora de NY): Asia, Londres y Nueva York; nada fuera de ellas", (
   assert.equal(id(Date.UTC(2026, 11, 15, 12, 0)), "ny");        // 7:00 ET (la previa)
   assert.equal(id(Date.UTC(2026, 11, 15, 11, 0)), null);        // 6:00 ET
   assert.equal(id(Date.UTC(2026, 11, 15, 17, 30)), null);       // 12:30 ET
-  assert.equal(id(Date.UTC(2026, 11, 15, 8, 0)), "london");     // 3:00 ET
-  assert.equal(id(Date.UTC(2026, 11, 14, 2, 0)), "asia");       // dom 13 dic 9:00 PM ET
+  assert.equal(id(Date.UTC(2026, 11, 15, 8, 0)), null);     // 3:00 ET (Londres apagada, v4.54)
+  assert.equal(id(Date.UTC(2026, 11, 14, 2, 0)), null);       // (Asia apagada, v4.54) dom 13 dic 9:00 PM ET
   assert.equal(id(Date.UTC(2026, 11, 19, 2, 0)), null);         // vie 18 dic 9:00 PM ET: Asia no abre
   assert.equal(id(Date.UTC(2026, 11, 12, 15, 0)), null);        // sábado
   assert.equal(id(Date.UTC(2026, 6, 15, 12, 0)), "ny");         // verano: 8:00 EDT
@@ -167,4 +167,16 @@ test("v4.54: solo avisan los niveles semanales y mensuales", () => {
   assert.deepEqual([...new Set(r.items.filter(R.onLv).map((i) => i.lv.id[0]))].sort(), ["W"]);   // …pero no pasa el filtro
   const s = R.statusText({ NQ: r }, "T");
   assert.doesNotMatch(s, /de ayer/);
+});
+
+test("v4.54: silencio de noche y fin de semana; Radar solo en Nueva York", async () => {
+  const U = await import("../src/util.js");
+  const at = (iso) => Date.parse(iso);
+  assert.equal(U.quietHours(at("2026-12-17T15:00:00Z")), false);   // jueves 10:00 AM NY
+  assert.equal(U.quietHours(at("2026-12-17T11:30:00Z")), true);    // jueves 6:30 AM NY
+  assert.equal(U.quietHours(at("2026-12-17T23:00:00Z")), true);    // jueves 6:00 PM NY
+  assert.equal(U.quietHours(at("2026-12-19T16:00:00Z")), true);    // sábado
+  assert.equal(R.inWindow(at("2026-12-18T02:30:00Z")), false);     // 9:30 PM NY (Asia): apagado
+  assert.equal(R.inWindow(at("2026-12-17T08:00:00Z")), false);     // 3:00 AM NY (Londres): apagado
+  assert.equal(R.inWindow(at("2026-12-17T15:00:00Z")), true);      // NY
 });
