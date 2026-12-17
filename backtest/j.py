@@ -3,7 +3,7 @@ import json, os, sys, datetime as dt
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import f as F, h15 as H15
 F.COST.setdefault("SOL", ("pct", 0.001))   # Solana: velas de Binance (data.binance.vision), comisión 0,1 %
-NEAR = 0.0015; FAR = float(os.environ.get("FAR", "1e9")); MAXH = 24 * 3600
+BAR = int(os.environ.get("BAR", "300")); NEAR = 0.0015; FAR = float(os.environ.get("FAR", "1e9")); MAXH = 24 * 3600
 SESS = [("asia", {6, 0, 1, 2, 3}, 20 * 60, 23 * 60), ("london", {0, 1, 2, 3, 4}, 2 * 60, 5 * 60), ("ny", {0, 1, 2, 3, 4}, 7 * 60, 12 * 60 + 30)]
 
 def sess_of(ts):   # vela que EMPIEZA en ts (5 min) pertenece a la sesión si empieza dentro
@@ -47,7 +47,7 @@ def trades_long(A, name, sgn):
         tg = {"2R": entry + 2 * risk, "1R": entry + risk, "1.5R": entry + 1.5 * risk, "3R": entry + 3 * risk}
         if psh - entry >= risk: tg["sesion"] = psh
         res = {}
-        j = i + 1; t_end = t[i] + 300 + MAXH
+        j = i + 1; t_end = t[i] + BAR + MAXH
         open_ = set(tg)
         while j < n and open_ and t[j] < t_end:
             for k in list(open_):
@@ -73,8 +73,9 @@ def st(xs, key="2R"):
 
 if __name__ == "__main__":
     src, dst = sys.argv[1], sys.argv[2]; os.makedirs(dst, exist_ok=True); tr = []
-    for name in F.COST:
+    for name in [x for x in os.environ.get("SYMS", ",".join(F.COST)).split(",") if x]:
         A = H15.load15(src, name)
+        if not A["t"]: print("sin datos", name); continue
         a = trades_long(A, name, 1); b = trades_long(F.mirror(A), name, -1); tr += a + b
         print(name, "velas", len(A["t"]), "compras", len(a), "ventas", len(b), flush=True)
     R = {}

@@ -31,3 +31,7 @@ Pedido de Yasser (17 dic): solo máximos y mínimos **semanales y/o mensuales**;
 - Meta 1R, 1,5R y 3R; meta = el otro extremo de la sesión anterior (si queda a ≥ 1R).
 - Por mercado, por nivel (semanal / mensual / los dos), por sesión, compras/ventas, por mitades.
 - 1 min: no hay velas de 1 min en el repositorio para 2017–2026. Si 5 min promete, se bajan y se repite con gatillo en 1 min.
+
+## J en 1 min (añadido 17 dic 2026, antes de correr)
+- Mismas reglas exactas, pero todo con velas de **1 min** (barrido, entrada, stop en el mínimo de la vela de 1 min, meta 2R, 24 h máximo).
+- Datos: Dukascopy 1 min (Dow, Nasdaq, oro, BTC) y Binance 1 min (Solana, sep 2020–oct 2026). Misma vara.

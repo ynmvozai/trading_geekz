@@ -1,0 +1,55 @@
+name: backtest-j1m
+on:
+  push:
+    branches: [backtest-c]
+    paths: [.github/workflows/backtest-j1m.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  correr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: US30, dsym: USA30IDXUSD }
+          - { name: NAS, dsym: USATECHIDXUSD }
+          - { name: XAU, dsym: XAUUSD }
+          - { name: BTC, dsym: BTCUSD }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Velas de 5 min (referencia del divisor)
+        run: |
+          git fetch -q origin datos-5m
+          mkdir -p v5 && for y in 2017 2018 2019 2020 2021 2022 2023 2024 2025 2026; do git show origin/datos-5m:${{ matrix.name }}_$y.csv.gz > v5/${{ matrix.name }}_$y.csv.gz || true; done
+      - uses: actions/cache@v4
+        with:
+          path: v1
+          key: velas-1m-${{ matrix.name }}-2017-2026-v1
+      - name: Velas de 1 min de Dukascopy
+        run: |
+          mkdir -p v1
+          ls v1/${{ matrix.name }}_2026.csv.gz 2>/dev/null || python3 backtest/descargar_1m.py ${{ matrix.name }} ${{ matrix.dsym }} v1 v5/${{ matrix.name }}_2020.csv.gz 2>&1 | tail -5
+      - name: Correr J en 1 min
+        run: |
+          SYMS=${{ matrix.name }} BAR=60 python3 backtest/j.py v1 res 2>&1 | tail -5
+          mv res/trades_j.csv trades_1m_${{ matrix.name }}.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trades-${{ matrix.name }}
+          path: trades_1m_${{ matrix.name }}.csv
+  juntar:
+    needs: correr
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: arts
+      - run: |
+          mkdir out && cp arts/*/*.csv out/ && cd out
+          git init -q && git checkout -q -b backtest-j1m-resultados && git add . 
+          git -c user.name=github-actions -c user.email=actions@github.com commit -qm "J en 1 min: trades por mercado"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" backtest-j1m-resultados
