@@ -143,8 +143,9 @@ test("cerca del nivel = una banda: a dos bandas ya no dice EN", () => {
 test("tablero de zonas: Dow, Oro y Nasdaq con la distancia en % a cada zona", () => {
   const r = R.analyze(serie(), NOW), t = R.zonesText({ NQ: r, YM: r, XAU: { err: "sin red" } }, "T");
   assert.match(t, /\*\*Dow /); assert.match(t, /\*\*Nasdaq /); assert.match(t, /Oro\*\* · sin dato/);
-  assert.match(t, /mínimo de ayer 90 · a \d+\.\d\d%/);
-  assert.ok((t.match(/%/g) || []).length >= 6);
+  assert.match(t, /mínimo semanal [\d.]+ · a \d+\.\d\d%/);
+  assert.doesNotMatch(t, /de ayer/);   // v4.54: el diario ya no sale
+  assert.ok((t.match(/%/g) || []).length >= 4);
   assert.ok(R.radarCommand("radar zonas") instanceof Promise);
 });
 
@@ -158,4 +159,12 @@ test("mensual: alto y mínimo del mes pasado entran como zonas M+ y M−", () =>
   const r = R.analyze(K, NOW), ids = r.items.map((i) => i.lv.id);
   assert.ok(ids.includes("M+") && ids.includes("M-"));
   assert.match(R.arriveText("XAU", r.items.find((i) => i.lv.id === "M-"), r.p, NOW), /tocó el \*\*mínimo mensual\*\*/);
+});
+
+test("v4.54: solo avisan los niveles semanales y mensuales", () => {
+  const r = R.analyze(serie(), NOW);
+  assert.ok(r.items.some((i) => i.lv.id[0] === "D"));   // el diario se calcula…
+  assert.deepEqual([...new Set(r.items.filter(R.onLv).map((i) => i.lv.id[0]))].sort(), ["W"]);   // …pero no pasa el filtro
+  const s = R.statusText({ NQ: r }, "T");
+  assert.doesNotMatch(s, /de ayer/);
 });

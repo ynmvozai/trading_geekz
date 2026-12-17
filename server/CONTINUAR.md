@@ -402,3 +402,12 @@ Revisión de canales (lunes 19 oct): #sesion-ny 126 mensajes en 8 h (54 ballenas
 - Llegada: "📍 **Oro** tocó el **mínimo de ayer** (3,677)" + "Precio · hora · sesión". Setup: "🟢 **Nasdaq · COMPRA** en el **mínimo semanal** (…)" + "Barrido + OB + FVG" + precio. A++: 2 líneas (orden $XM o wallet $XM).
 - Sin rangos de OB/FVG, sin CHoCH, sin múltiplo de volumen, sin notas grises. Niveles: "alto/mínimo de ayer", "semanal", "mensual".
 - `radar` = una línea por mercado (en zona / lejos con la más cercana en %), y al final "Wallets: conectado/sin conexión".
+
+## v4.54 (17 dic 2026) · Radar: solo niveles semanales y mensuales + estrategia J (no pasa)
+- Yasser (17 dic): "solamente máximo, mínimo, semanal y/o mensual". El 16 dic ya lo había pedido así, pero en la pregunta quedó marcado "diario, semanal y mensual".
+  Ahora `LV_ON = ["W","M"]` / `onLv` en `src/radarny.js`: el diario (D±) se sigue calculando (sirve para la banda) pero no se publica ni sale en `radar` / `radar zonas`.
+- Estrategia J (pedido de Yasser): en zona semanal/mensual, barrido de la liquidez de la sesión anterior (Asia/Londres/NY) en 5 min y entrada a favor.
+  Reglas congeladas y código en la rama `backtest-c` (`backtest/REGLAS_J.md`, `backtest/j.py`, resultados en `backtest/resultados_j/`).
+  **No pasa**: 2017–2021 −0,67R neto (3.934 trades; bruto −0,01), 2022–2026 −0,46R (4.069; bruto −0,05). Con zona estricta (±0,3 % del nivel): −0,73 / −0,40.
+  Bruto ≈ 0 = sin ventaja; los stops medianos son de 0,07 % del precio y el costo se come todo. En 1 min los stops serían aún más chicos: no se corrió.
+- Mensajes fuera de horario: ver la lista de emisores 24/7 en el reporte del 17 dic (mega-ballenas, wallets, ballenas de oro, Ai Crypto, lectura 9:30 PM, híbrido 10 PM, VG QUANT, cierres de auto-trade). Pendiente de que Yasser diga cuáles apagar.

@@ -22,6 +22,9 @@ export const SESS = [
 ];
 export const RMKTS = ["NQ", "YM", "XAU", "BTC", "SOL"];
 const MN = { NQ: "Nasdaq", YM: "Dow", XAU: "Oro", BTC: "Bitcoin", SOL: "Solana" };
+// v4.54 (17 dic): solo avisan los niveles SEMANALES y MENSUALES (Yasser). El diario se sigue calculando (banda), pero no se publica.
+export const LV_ON = ["W", "M"];
+export const onLv = (it) => LV_ON.includes(it.lv.id[0]);
 const LVN = { "D+": "alto de ayer", "D-": "mínimo de ayer", "W+": "alto semanal", "W-": "mínimo semanal", "M+": "alto mensual", "M-": "mínimo mensual" };
 const UA = { "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Safari/537.36", accept: "application/json" };
 
@@ -122,8 +125,9 @@ export function statusText(res, title) {
   for (const m of RMKTS) {
     const r = res[m];
     if (!r || r.err) { L.push("⚪ **" + MN[m] + "** · sin dato"); continue; }
-    const at = r.items.filter((i) => i.near), act = r.items.find((i) => i.active && (i.near || i.touched));
-    const near = r.items.slice().sort((a, b) => Math.abs(a.dist) - Math.abs(b.dist))[0];
+    const its = r.items.filter(onLv);
+    const at = its.filter((i) => i.near), act = its.find((i) => i.active && (i.near || i.touched));
+    const near = its.slice().sort((a, b) => Math.abs(a.dist) - Math.abs(b.dist))[0];
     let t = at.length ? "📍 **" + MN[m] + " " + fmt(m, r.p) + "** · en el " + at.map((i) => LVN[i.lv.id]).join(" y ")
       : "⚪ **" + MN[m] + " " + fmt(m, r.p) + "** · lejos de zonas" + (near ? " (" + LVN[near.lv.id] + " a " + pct(near.dist) + ")" : "");
     if (act) t += " · " + dot(act) + " " + lado(act) + ": " + tags(act);
@@ -141,7 +145,7 @@ export function zonesText(res, title) {
     const r = res[m];
     if (!r || r.err) { L.push("⚪ **" + MN[m] + "** · sin dato"); continue; }
     L.push("**" + MN[m] + " " + fmt(m, r.p) + "**");
-    for (const i of r.items.slice().sort((a, b) => Math.abs(a.dist) - Math.abs(b.dist)))
+    for (const i of r.items.filter(onLv).sort((a, b) => Math.abs(a.dist) - Math.abs(b.dist)))
       L.push((i.near ? "📍 " : i.lv.px > r.p ? "🔺 " : "🔻 ") + LVN[i.lv.id] + " " + fmt(m, i.lv.px) + " · " + (i.near ? "en la zona" : "a " + pct(i.dist)));
   }
   return L.join("\n");
@@ -231,7 +235,7 @@ export async function radarTick(now = Date.now()) {
       let r; try { r = analyze(await k15(m, now), now); } catch (err) { log("Radar", m, err.message); continue; }
       if (r.last + RP.tf < boundary) continue;   // la vela nueva aún no aparece: se reintenta
       s.last[m] = boundary; lastRes[m] = r;
-      for (const it of r.items) {
+      for (const it of r.items.filter(onLv)) {
         const k = m + "|" + it.lv.id + "|" + sid;   // una vez por zona y por sesión: un aviso de llegada y, si aparece, un aviso de setup
         if ((it.sweep || it.setup) && !s.done[k + "|set"]) { s.done[k + "|set"] = 1; s.done[k + "|arr"] = 1; kvSet("radarNy", s); logSetup(m, it, r.p, now); await post(alertText(m, it, r.p, now)); }
         else if (it.touched && !s.done[k + "|arr"]) { s.done[k + "|arr"] = 1; kvSet("radarNy", s); await post(arriveText(m, it, r.p, now)); }
@@ -240,13 +244,13 @@ export async function radarTick(now = Date.now()) {
     // Cripto: orden de $5M+ a favor, cada minuto sobre el último análisis (sin esperar a la vela siguiente).
     for (const m of ["BTC", "SOL"]) {
       const r = lastRes[m]; if (!r || r.err) continue;
-      for (const it of r.items) {
+      for (const it of r.items.filter(onLv)) {
         if (!it.active) continue;
         const o = bigOrders(m, it, r.band, now); if (!o) continue;
         const k = m + "|" + it.lv.id + "|app|" + o.t; if (s.done[k]) continue;
         s.done[k] = 1; kvSet("radarNy", s); logSetup(m, it, r.p, now, { aplus: true, big: o.usd }); await post(aplusText(m, it, o));
       }
-      for (const it of r.items) {   // misma wallet ≥ $3M netos en la zona (una vez por wallet, nivel y día)
+      for (const it of r.items.filter(onLv)) {   // misma wallet ≥ $3M netos en la zona (una vez por wallet, nivel y día)
         if (!it.active) continue;
         const w = walletBig(m, it, r.band, now); if (!w) continue;
         const k = m + "|" + it.lv.id + "|wal|" + w.wallet; if (s.done[k]) continue;
