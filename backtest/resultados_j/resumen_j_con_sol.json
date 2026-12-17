@@ -1,0 +1,285 @@
+{
+ "TODOS meta 2R · 2017–2021": {
+  "n": 4129,
+  "acierto_%": 33.1,
+  "R_bruto": -0.014,
+  "R_neto": -0.648,
+  "riesgo_mediano_%": 0.071
+ },
+ "TODOS meta 1R · 2017–2021": {
+  "n": 4129,
+  "acierto_%": 47.6,
+  "R_bruto": -0.049,
+  "R_neto": -0.683,
+  "riesgo_mediano_%": 0.071
+ },
+ "TODOS meta 1.5R · 2017–2021": {
+  "n": 4129,
+  "acierto_%": 39.3,
+  "R_bruto": -0.02,
+  "R_neto": -0.654,
+  "riesgo_mediano_%": 0.071
+ },
+ "TODOS meta 3R · 2017–2021": {
+  "n": 4129,
+  "acierto_%": 26.0,
+  "R_bruto": 0.018,
+  "R_neto": -0.617,
+  "riesgo_mediano_%": 0.071
+ },
+ "TODOS meta sesion · 2017–2021": {
+  "n": 3923,
+  "acierto_%": 16.8,
+  "R_bruto": 0.078,
+  "R_neto": -0.584,
+  "riesgo_mediano_%": 0.066
+ },
+ "US30 2R · 2017–2021": {
+  "n": 1054,
+  "acierto_%": 32.5,
+  "R_bruto": -0.027,
+  "R_neto": -0.444,
+  "riesgo_mediano_%": 0.045
+ },
+ "NAS 2R · 2017–2021": {
+  "n": 1125,
+  "acierto_%": 33.2,
+  "R_bruto": -0.005,
+  "R_neto": -0.342,
+  "riesgo_mediano_%": 0.057
+ },
+ "XAU 2R · 2017–2021": {
+  "n": 1007,
+  "acierto_%": 32.3,
+  "R_bruto": -0.046,
+  "R_neto": -1.215,
+  "riesgo_mediano_%": 0.059
+ },
+ "BTC 2R · 2017–2021": {
+  "n": 748,
+  "acierto_%": 35.0,
+  "R_bruto": 0.035,
+  "R_neto": -0.723,
+  "riesgo_mediano_%": 0.257
+ },
+ "SOL 2R · 2017–2021": {
+  "n": 195,
+  "acierto_%": 32.8,
+  "R_bruto": -0.015,
+  "R_neto": -0.306,
+  "riesgo_mediano_%": 0.588
+ },
+ "semanal 2R · 2017–2021": {
+  "n": 1411,
+  "acierto_%": 33.7,
+  "R_bruto": -0.005,
+  "R_neto": -0.681,
+  "riesgo_mediano_%": 0.079
+ },
+ "mensual 2R · 2017–2021": {
+  "n": 1198,
+  "acierto_%": 31.6,
+  "R_bruto": -0.053,
+  "R_neto": -0.622,
+  "riesgo_mediano_%": 0.071
+ },
+ "los dos 2R · 2017–2021": {
+  "n": 1520,
+  "acierto_%": 33.8,
+  "R_bruto": 0.008,
+  "R_neto": -0.639,
+  "riesgo_mediano_%": 0.062
+ },
+ "asia 2R · 2017–2021": {
+  "n": 610,
+  "acierto_%": 37.0,
+  "R_bruto": 0.103,
+  "R_neto": -0.745,
+  "riesgo_mediano_%": 0.07
+ },
+ "london 2R · 2017–2021": {
+  "n": 1267,
+  "acierto_%": 32.9,
+  "R_bruto": -0.014,
+  "R_neto": -0.685,
+  "riesgo_mediano_%": 0.058
+ },
+ "ny 2R · 2017–2021": {
+  "n": 2252,
+  "acierto_%": 32.2,
+  "R_bruto": -0.046,
+  "R_neto": -0.601,
+  "riesgo_mediano_%": 0.08
+ },
+ "compras 2R · 2017–2021": {
+  "n": 1257,
+  "acierto_%": 33.5,
+  "R_bruto": -0.004,
+  "R_neto": -0.605,
+  "riesgo_mediano_%": 0.099
+ },
+ "ventas 2R · 2017–2021": {
+  "n": 2872,
+  "acierto_%": 33.0,
+  "R_bruto": -0.018,
+  "R_neto": -0.667,
+  "riesgo_mediano_%": 0.061
+ },
+ "TODOS meta 2R · 2022–2026": {
+  "n": 4847,
+  "acierto_%": 31.9,
+  "R_bruto": -0.046,
+  "R_neto": -0.456,
+  "riesgo_mediano_%": 0.099
+ },
+ "TODOS meta 1R · 2022–2026": {
+  "n": 4847,
+  "acierto_%": 46.5,
+  "R_bruto": -0.07,
+  "R_neto": -0.48,
+  "riesgo_mediano_%": 0.099
+ },
+ "TODOS meta 1.5R · 2022–2026": {
+  "n": 4847,
+  "acierto_%": 37.5,
+  "R_bruto": -0.062,
+  "R_neto": -0.472,
+  "riesgo_mediano_%": 0.099
+ },
+ "TODOS meta 3R · 2022–2026": {
+  "n": 4847,
+  "acierto_%": 24.7,
+  "R_bruto": -0.027,
+  "R_neto": -0.437,
+  "riesgo_mediano_%": 0.099
+ },
+ "TODOS meta sesion · 2022–2026": {
+  "n": 4547,
+  "acierto_%": 17.0,
+  "R_bruto": 0.024,
+  "R_neto": -0.409,
+  "riesgo_mediano_%": 0.091
+ },
+ "US30 2R · 2022–2026": {
+  "n": 1127,
+  "acierto_%": 31.9,
+  "R_bruto": -0.045,
+  "R_neto": -0.275,
+  "riesgo_mediano_%": 0.05
+ },
+ "NAS 2R · 2022–2026": {
+  "n": 1097,
+  "acierto_%": 33.6,
+  "R_bruto": 0.006,
+  "R_neto": -0.122,
+  "riesgo_mediano_%": 0.07
+ },
+ "XAU 2R · 2022–2026": {
+  "n": 1027,
+  "acierto_%": 31.2,
+  "R_bruto": -0.068,
+  "R_neto": -0.621,
+  "riesgo_mediano_%": 0.076
+ },
+ "BTC 2R · 2022–2026": {
+  "n": 818,
+  "acierto_%": 30.3,
+  "R_bruto": -0.096,
+  "R_neto": -0.973,
+  "riesgo_mediano_%": 0.182
+ },
+ "SOL 2R · 2022–2026": {
+  "n": 778,
+  "acierto_%": 32.0,
+  "R_bruto": -0.038,
+  "R_neto": -0.429,
+  "riesgo_mediano_%": 0.377
+ },
+ "semanal 2R · 2022–2026": {
+  "n": 1833,
+  "acierto_%": 33.3,
+  "R_bruto": -0.004,
+  "R_neto": -0.438,
+  "riesgo_mediano_%": 0.107
+ },
+ "mensual 2R · 2022–2026": {
+  "n": 1533,
+  "acierto_%": 31.2,
+  "R_bruto": -0.064,
+  "R_neto": -0.503,
+  "riesgo_mediano_%": 0.099
+ },
+ "los dos 2R · 2022–2026": {
+  "n": 1481,
+  "acierto_%": 30.7,
+  "R_bruto": -0.079,
+  "R_neto": -0.429,
+  "riesgo_mediano_%": 0.091
+ },
+ "asia 2R · 2022–2026": {
+  "n": 700,
+  "acierto_%": 32.7,
+  "R_bruto": -0.016,
+  "R_neto": -0.546,
+  "riesgo_mediano_%": 0.105
+ },
+ "london 2R · 2022–2026": {
+  "n": 1521,
+  "acierto_%": 31.7,
+  "R_bruto": -0.049,
+  "R_neto": -0.5,
+  "riesgo_mediano_%": 0.065
+ },
+ "ny 2R · 2022–2026": {
+  "n": 2626,
+  "acierto_%": 31.8,
+  "R_bruto": -0.052,
+  "R_neto": -0.407,
+  "riesgo_mediano_%": 0.126
+ },
+ "compras 2R · 2022–2026": {
+  "n": 1909,
+  "acierto_%": 32.1,
+  "R_bruto": -0.038,
+  "R_neto": -0.43,
+  "riesgo_mediano_%": 0.135
+ },
+ "ventas 2R · 2022–2026": {
+  "n": 2938,
+  "acierto_%": 31.7,
+  "R_bruto": -0.051,
+  "R_neto": -0.473,
+  "riesgo_mediano_%": 0.078
+ },
+ "mitad 2017–jun 2019": {
+  "n": 1868,
+  "acierto_%": 31.5,
+  "R_bruto": -0.061,
+  "R_neto": -0.917,
+  "riesgo_mediano_%": 0.056
+ },
+ "mitad jul 2019–2021": {
+  "n": 2261,
+  "acierto_%": 34.5,
+  "R_bruto": 0.025,
+  "R_neto": -0.426,
+  "riesgo_mediano_%": 0.088
+ },
+ "mitad 2022–may 2024": {
+  "n": 2442,
+  "acierto_%": 31.5,
+  "R_bruto": -0.055,
+  "R_neto": -0.516,
+  "riesgo_mediano_%": 0.102
+ },
+ "mitad jun 2024–oct 2026": {
+  "n": 2405,
+  "acierto_%": 32.2,
+  "R_bruto": -0.037,
+  "R_neto": -0.395,
+  "riesgo_mediano_%": 0.097
+ },
+ "veredicto": {
+  "aprueba": false
+ }
+}
