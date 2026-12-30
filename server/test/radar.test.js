@@ -100,7 +100,10 @@ test("texto: estado y alerta en español con nivel, barrido, OB, FVG y volumen",
   assert.match(a, /Barrido \+ OB \+ FVG \+ Volumen/); assert.equal(a.split("\n").length, 3);
   assert.match(a, /11:00 AM · Nueva York/);
   const s = R.statusText({ NQ: r, YM: { err: "sin red" } }, "T");
-  assert.match(s, /Nasdaq [\d.,]+\*\* · /); assert.match(s, /Dow\*\* · sin dato/); assert.match(s, /COMPRA: Barrido \+ OB/); assert.doesNotMatch(a + s, /CHoCH|no señal|–/);
+  assert.match(s, /Nasdaq [\d.,]+\*\* · /); assert.match(s, /Dow\*\* · sin dato/);
+  assert.doesNotMatch(s, /COMPRA/);   // v4.55: el precio rebotó y ya está lejos del nivel
+  const cerca = { ...r, items: r.items.map((i) => (i.active ? { ...i, close: true } : i)) };
+  assert.match(R.statusText({ NQ: cerca }, "T"), /COMPRA: Barrido \+ OB/); assert.doesNotMatch(a + s, /CHoCH|no señal|–/);
   assert.doesNotMatch(a + s, /\bAI\b|\bIA\b/);
 });
 
@@ -179,4 +182,64 @@ test("v4.54: silencio de noche y fin de semana; Radar solo en Nueva York", async
   assert.equal(R.inWindow(at("2026-12-18T02:30:00Z")), false);     // 9:30 PM NY (Asia): apagado
   assert.equal(R.inWindow(at("2026-12-17T08:00:00Z")), false);     // 3:00 AM NY (Londres): apagado
   assert.equal(R.inWindow(at("2026-12-17T15:00:00Z")), true);      // NY
+});
+
+// ---------- v4.55: solo cerca del nivel, stop, meta y resultado ----------
+const plano = (px, n = 40) => Array.from({ length: n }, (_, i) => [NOW - (n - i) * Q, px, px * 1.001, px * 0.999, px, 100]);
+
+test("v4.55: precio 17 % bajo el mínimo mensual no cuenta como toque ni está cerca", () => {
+  const K = plano(45573), lv = { id: "M-", side: "L", px: 55126.7 };
+  assert.equal(R.touchInfo(K, lv, 300).touched, false);
+  assert.equal(R.touchInfo(plano(55200), lv, 300).touched, true);
+  const S = serie(); S.month = { ym: "2026-11", h: 130, l: 125 };   // precio ~106: el mínimo mensual quedó roto muy arriba
+  const it = R.analyze(S, NOW).items.find((i) => i.lv.id === "M-");
+  assert.equal(it.touched, false); assert.equal(it.active, false); assert.equal(it.close, false);
+});
+
+test("v4.55: límite de 0,7 % a cada lado del nivel", () => {
+  const near = (px) => { const K = serie(); K.month = { ym: "2026-11", h: 200, l: px }; return R.analyze(K, NOW).items.find((i) => i.lv.id === "M-").close; };
+  const p = serie().at(-1)[4];
+  assert.equal(near(p / 1.0069), true); assert.equal(near(p / 1.0071), false);
+  assert.equal(near(p / 0.9931), true); assert.equal(near(p / 0.9929), false);
+});
+
+test("v4.55: stop detrás de la última hora, piso de 0,3 % y meta 1 a 1", () => {
+  const hour = [[0, 100, 101, 99, 100], [0, 100, 101, 98, 100], [0, 100, 102, 99, 100], [0, 100, 101, 99, 100]];
+  assert.deepEqual(R.planOf({ lv: { side: "L" } }, { p: 100, hour }), { side: "L", entry: 100, stop: 98, meta: 102 });
+  assert.deepEqual(R.planOf({ lv: { side: "H" } }, { p: 100, hour }), { side: "H", entry: 100, stop: 102, meta: 98 });
+  const f = R.planOf({ lv: { side: "H" } }, { p: 50000, hour: [[0, 50000, 50010, 49990, 50000]] });   // 10 puntos: muy apretado
+  assert.ok(Math.abs(f.stop - 50150) < 1e-6 && Math.abs(f.meta - 49850) < 1e-6);
+  const r = R.analyze(serie(), NOW), it = r.items.find((i) => i.lv.id === "D-");
+  assert.match(R.alertText("BTC", it, r.p, NOW, R.planOf(it, r)), /Stop [\d.,]+ · 🎯 Meta [\d.,]+/);
+});
+
+test("v4.55: resultado con velas de 5 min (meta, stop, los dos a la vez, cierre y sin datos)", () => {
+  const from = NOW, end = R.sesEnd(from), b = (i, h, l, c = 100) => [from + i * 300000, 100, h, l, c];
+  assert.equal(end, Date.UTC(2026, 11, 15, 21, 0));   // 4:00 PM ET
+  const tr = { m: "BTC", side: "L", entry: 100, stop: 99, meta: 101, from, end }, late = end + 120000;
+  assert.equal(R.settle(tr, [b(0, 100.5, 99.5), b(1, 101, 99.6)], late).status, "meta");
+  assert.equal(R.settle(tr, [b(0, 100.5, 99)], late).status, "stop");
+  assert.equal(R.settle(tr, [b(0, 102, 98)], late).status, "stop");
+  assert.equal(R.settle({ ...tr, side: "H", stop: 101, meta: 99 }, [b(0, 100.5, 98.9)], late).status, "meta");
+  assert.equal(R.settle(tr, [b(-1, 105, 90), b(0, 100.5, 99.5)], from + 600000), null);   // la vela anterior no cuenta
+  assert.equal(R.settle(tr, [b(0, 105, 99.5)], from + 60000), null);                      // vela sin cerrar
+  const n = (end - from) / 300000, day = Array.from({ length: n }, (_, i) => b(i, 100.6, 99.5, 100.5));
+  const c = R.settle(tr, day, late); assert.equal(c.status, "cierre"); assert.ok(Math.abs(c.r - 0.5) < 1e-9);
+  assert.equal(R.settle(tr, day.slice(0, 5), late), null);                                // faltan velas: espera
+  assert.equal(R.settle(tr, [], end + 13 * 3600000).status, "sin datos");
+});
+
+test("v4.55: seguimiento publica una vez, reintenta si Discord falla y el récord no duplica semanal + mensual", async () => {
+  const { kvSet, kvGet } = await import("../src/store.js");
+  const from = NOW, t = { m: "BTC", side: "L", entry: 100, stop: 99, meta: 101, t: from + 30000, from, end: R.sesEnd(from), px: 100 };
+  kvSet("radarTrades", [{ ...t, lv: "W-" }, { ...t, lv: "M-" }, { ...t, m: "YM", lv: "W-" }]);
+  const out = [], bars = async (m) => [[from, 100, m === "YM" ? 100.5 : 101.2, m === "YM" ? 98.9 : 99.5, 100]], now = from + 330000;
+  await R.radarFollow(now, bars, async () => { throw new Error("Discord caído"); });
+  assert.ok(kvGet("radarTrades").every((x) => x.status && !x.said));
+  await R.radarFollow(now + 60000, bars, async (x) => out.push(x)); await R.radarFollow(now + 120000, bars, async (x) => out.push(x));
+  assert.equal(out.length, 3); assert.match(out[0], /✅ .*Bitcoin · COMPRA.*llegó a la meta · \+1\.00R/); assert.match(out[2], /❌ .*Dow/);
+  const rec = await R.radarCommand("radar resultados");
+  assert.match(rec, /\*\*Total\*\* · ✅ 1 · ❌ 1/); assert.match(rec, /Bitcoin\*\* · ✅ 1/);
+  assert.match(await R.radarCommand("radar resúmenes apagar", true), /apagados/);
+  kvSet("radarTrades", []);
 });

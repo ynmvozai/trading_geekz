@@ -11,10 +11,13 @@ import { feed } from "./market.js";
 import { walletFlow, hlStatus } from "./hyper.js";
 import { kvGet, kvSet } from "./store.js";
 import { etParts, log } from "./util.js";
+import { FEE_RT, MIN_STOP } from "./risk.js";
 
 // Sesiones (se definen en hora de Nueva York para que sigan el horario de verano; los mensajes salen en hora de Puerto Rico):
 // Asia 8:00–11:00 PM ET (dom–jue) · Londres 2:00–5:00 AM ET (lun–vie) · Nueva York 7:00 AM (previa) – 12:30 PM ET (lun–vie).
-export const RP = { band: 0.15, touchLook: 8, obFresh: 6, volRel: 1.5, volN: 20, tf: 900000, bigUsd: 5e6, bigMin: 60 };
+export const RP = { band: 0.15, touchLook: 8, obFresh: 6, volRel: 1.5, volN: 20, tf: 900000, bigUsd: 5e6, bigMin: 60,
+  maxDist: 0.007,   // v4.55: solo avisa con el precio a 0,7 % o menos del nivel
+  stopBars: 4, rr: 1, endEt: 16 * 60 };   // v4.55: stop detrás de la última hora (4 velas de 15 min), meta 1 a 1, se cierra a las 4:00 PM ET
 export const SESS = [
   // v4.54 (Yasser, 17 dic): Asia y Londres apagadas; el Radar solo habla en Nueva York.
   { id: "ny", name: "Nueva York", days: ["Mon", "Tue", "Wed", "Thu", "Fri"], from: 7 * 60, to: 12 * 60 + 30 },
@@ -66,7 +69,8 @@ const swept = (k, lv) => (lv.side === "H" ? k[2] > lv.px && k[4] < lv.px : k[3] 
 // ¿Tocó la zona del nivel (o la pasó) en las últimas `look` velas?
 export function touchInfo(K, lv, band, look = RP.touchLook) {
   const w = K.slice(-look); let first = -1;
-  w.forEach((k, i) => { if (first < 0 && (lv.side === "H" ? k[2] >= lv.px - band : k[3] <= lv.px + band)) first = i; });
+  // v4.55: la vela tiene que pasar POR la zona (antes bastaba con estar del otro lado, aunque fuera a 17 %).
+  w.forEach((k, i) => { if (first < 0 && k[2] >= lv.px - band && k[3] <= lv.px + band) first = i; });
   return { touched: first >= 0, first: first < 0 ? null : K.length - look + first };
 }
 // Barrido reciente: alguna de las últimas `look` velas pasó el nivel con la mecha y cerró del lado de dentro.
@@ -99,9 +103,16 @@ export function analyze(K, now = Date.now()) {
   const items = levels.map((lv) => {
     const t = touchInfo(K, lv, band), sw = sweepInfo(K, lv), ob = t.touched || sw ? obSetup(K, lv, band) : null;
     const near = Math.abs(p - lv.px) <= band, ago = t.first == null ? null : (K.length - t.first) * 15;   // near: el precio está en el nivel ahora; ago: minutos desde el primer toque reciente
-    return { lv, dist: (lv.px - p) / p, ...t, near, ago, sweep: sw, setup: ob, active: !!(sw || ob) && (t.touched || !!sw) };
+    return { lv, dist: (lv.px - p) / p, close: Math.abs(p - lv.px) <= lv.px * RP.maxDist, ...t, near, ago, sweep: sw, setup: ob, active: !!(sw || ob) && (t.touched || !!sw) };
   });
-  return { p, band, avgRange, items, last: K.at(-1)[0] };
+  return { p, band, avgRange, items, last: K.at(-1)[0], hour: K.slice(-RP.stopBars) };
+}
+// v4.55: plan de la señal. Stop detrás del extremo de la última hora (mínimo 0,3 % del precio, MIN_STOP), meta a la misma distancia.
+export function planOf(it, r) {
+  const g = it.lv.side === "L" ? 1 : -1, p = r.p;
+  const ext = g > 0 ? Math.min(...r.hour.map((k) => k[3])) : Math.max(...r.hour.map((k) => k[2]));
+  const risk = Math.max((p - ext) * g, p * MIN_STOP);
+  return { side: it.lv.side, entry: p, stop: p - g * risk, meta: p + g * risk * RP.rr };
 }
 
 // ---------- texto (v4.53: formato corto, sin rangos ni notas) ----------
@@ -112,8 +123,9 @@ const lado = (it) => (it.lv.side === "L" ? "COMPRA" : "VENTA");
 const dot = (it) => (it.lv.side === "L" ? "🟢" : "🔴");
 export const tags = (it) => [it.sweep && "Barrido", it.setup && "OB", it.setup && it.setup.fvg && "FVG", it.setup && it.setup.vol && "Volumen"].filter(Boolean).join(" + ");
 const pie = (m, p, now) => "Precio " + fmt(m, p) + " · " + horaPR(now) + sesName(now);
-export function alertText(m, it, p, now = Date.now()) {
-  return dot(it) + " **" + MN[m] + " · " + lado(it) + "** en el **" + LVN[it.lv.id] + "** (" + fmt(m, it.lv.px) + ")\n" + tags(it) + "\n" + pie(m, p, now);
+const planLine = (m, pl) => "🛑 Stop " + fmt(m, pl.stop) + " · 🎯 Meta " + fmt(m, pl.meta) + "\n";
+export function alertText(m, it, p, now = Date.now(), pl = null) {
+  return dot(it) + " **" + MN[m] + " · " + lado(it) + "** en el **" + LVN[it.lv.id] + "** (" + fmt(m, it.lv.px) + ")\n" + tags(it) + "\n" + (pl ? planLine(m, pl) : "") + pie(m, p, now);
 }
 export function arriveText(m, it, p, now = Date.now()) {
   return "📍 **" + MN[m] + "** tocó el **" + LVN[it.lv.id] + "** (" + fmt(m, it.lv.px) + ")\n" + pie(m, p, now);
@@ -125,7 +137,7 @@ export function statusText(res, title) {
     const r = res[m];
     if (!r || r.err) { L.push("⚪ **" + MN[m] + "** · sin dato"); continue; }
     const its = r.items.filter(onLv);
-    const at = its.filter((i) => i.near), act = its.find((i) => i.active && (i.near || i.touched));
+    const at = its.filter((i) => i.near), act = its.find((i) => i.active && i.close);
     const near = its.slice().sort((a, b) => Math.abs(a.dist) - Math.abs(b.dist))[0];
     let t = at.length ? "📍 **" + MN[m] + " " + fmt(m, r.p) + "** · en el " + at.map((i) => LVN[i.lv.id]).join(" y ")
       : "⚪ **" + MN[m] + " " + fmt(m, r.p) + "** · lejos de zonas" + (near ? " (" + LVN[near.lv.id] + " a " + pct(near.dist) + ")" : "");
@@ -151,9 +163,9 @@ export function zonesText(res, title) {
 }
 
 // ---------- datos ----------
-async function yahoo15(m) {
+async function yahooBars(m, tf = "15m", range = "1mo") {
   const sym = m === "NQ" ? "NQ=F" : "YM=F";
-  const r = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(sym) + "?interval=15m&range=1mo", { headers: UA, signal: AbortSignal.timeout(15000) });
+  const r = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(sym) + "?interval=" + tf + "&range=" + range, { headers: UA, signal: AbortSignal.timeout(15000) });
   if (!r.ok) throw new Error("Yahoo HTTP " + r.status);
   const j = await r.json(), x = j && j.chart && j.chart.result && j.chart.result[0];
   if (!x || !Array.isArray(x.timestamp)) throw new Error("Yahoo sin velas");
@@ -182,7 +194,7 @@ async function monthHL(m, now) {
 export async function k15(m, now = Date.now()) {
   let K;
   if (m === "NQ" || m === "YM") {
-    try { K = await yahoo15(m); }
+    try { K = await yahooBars(m); }
     catch (e) { log("Radar", m, "Yahoo:", e.message); K = (await idxBars(m, "15m")).map((b) => [b[0], b[1], b[2], b[3], b[4], null]); }
   } else K = (await klinesRaw(SYMS[m].label, "15m", 1500)).map((k) => [k[0], +k[1], +k[2], +k[3], +k[4], +k[5]]);
   K = K.filter((k) => k[0] + RP.tf <= now);
@@ -216,6 +228,69 @@ export function walletBig(m, it, band, now = Date.now(), store) {
 const shortW = (w) => w.length > 12 ? w.slice(0, 6) + "…" + w.slice(-4) : w;
 export const walletText = (m, it, w) => aHead(m, it) + "Una wallet " + (w.side === "buy" ? "compró " : "vendió ") + usdM(w.usd) + " ahí (" + shortW(w.wallet) + ")";
 
+// ---------- resultado de cada señal (v4.55) ----------
+// Se sigue con velas de 5 min desde la entrada hasta las 4:00 PM ET. Si una vela toca stop y meta, cuenta stop.
+export const sesEnd = (t) => { const e = etParts(t); return t - (t % 60000) + (RP.endEt - (e.hour * 60 + e.minute)) * 60000; };
+export function settle(tr, bars, now = Date.now()) {
+  const g = tr.side === "L" ? 1 : -1, risk = Math.abs(tr.entry - tr.stop);
+  const B = bars.filter((b) => b[0] >= tr.from && b[0] < tr.end && b[0] + 300000 <= now);
+  for (const b of B) {
+    if (g > 0 ? b[3] <= tr.stop : b[2] >= tr.stop) return { status: "stop", r: -1, exit: tr.stop, endT: b[0] + 300000 };
+    if (g > 0 ? b[2] >= tr.meta : b[3] <= tr.meta) return { status: "meta", r: RP.rr, exit: tr.meta, endT: b[0] + 300000 };
+  }
+  if (now < tr.end + 60000) return null;
+  const last = B.at(-1);
+  if (last && last[0] + 300000 >= tr.end - 900000) return { status: "cierre", r: ((last[4] - tr.entry) * g) / risk, exit: last[4], endT: tr.end };
+  return now > tr.end + 12 * 3600000 ? { status: "sin datos", r: null, exit: null, endT: tr.end } : null;   // no se inventa: 12 h de reintentos
+}
+const rTxt = (r) => (r >= 0 ? "+" : "") + r.toFixed(2) + "R";
+// La comisión (0,1 % ida y vuelta) solo aplica a los de Binance; en los índices depende del bróker.
+export const netoR = (tr) => tr.r - (SYMS[tr.m] ? (FEE_RT * tr.entry) / Math.abs(tr.entry - tr.stop) : 0);
+export function resultText(tr) {
+  const head = "**" + MN[tr.m] + " · " + (tr.side === "L" ? "COMPRA" : "VENTA") + "** en el " + LVN[tr.lv];
+  if (tr.status === "sin datos") return "⚪ " + head + ": sin velas para medir el resultado";
+  const t = { meta: "✅ " + head + ": llegó a la meta", stop: "❌ " + head + ": tocó el stop", cierre: "⏳ " + head + ": cerró la sesión sin tocar stop ni meta" }[tr.status];
+  return t + " · " + rTxt(tr.r) + "\nEntrada " + fmt(tr.m, tr.entry) + " → salida " + fmt(tr.m, tr.exit) + " · " + horaPR(tr.t) + " → " + horaPR(tr.endT);
+}
+export function recordText(list = kvGet("radarTrades", []) || []) {
+  const seen = new Set(), done = list.filter((x) => { const k = x.m + x.side + x.from; if (x.r == null || seen.has(k)) return false; seen.add(k); return true; });   // semanal y mensual a la vez = una sola señal
+  const L = ["📊 **Altos y bajos · resultados**"], open = list.filter((x) => !x.status).length;
+  if (!done.length) return L[0] + "\nTodavía no hay señales cerradas." + (open ? " En seguimiento: " + open + "." : "");
+  const line = (n, a) => "**" + n + "** · ✅ " + a.filter((x) => x.status === "meta").length + " · ❌ " + a.filter((x) => x.status === "stop").length + " · ⏳ " + a.filter((x) => x.status === "cierre").length + " · total " + rTxt(a.reduce((s, x) => s + x.r, 0)) + " · con comisión " + rTxt(a.reduce((s, x) => s + netoR(x), 0));
+  L.push(line("Total", done));
+  for (const m of RMKTS) { const a = done.filter((x) => x.m === m); if (a.length) L.push(line(MN[m], a)); }
+  if (open) L.push("En seguimiento: " + open);
+  L.push("-# Meta 1 a 1, velas de 5 min. Dow y Nasdaq sin comisión. Hacen falta 50 o más para confiar.");
+  return L.join("\n");
+}
+async function k5(m, from) {
+  if (m !== "NQ" && m !== "YM") return (await klinesRaw(SYMS[m].label, "5m", 200, from)).map((k) => [k[0], +k[1], +k[2], +k[3], +k[4]]);
+  try { return await yahooBars(m, "5m", "5d"); } catch (e) { log("Radar", m, "Yahoo 5m:", e.message); return idxBars(m, "5m"); }
+}
+function openTrade(m, it, r, now, pl) {
+  const a = kvGet("radarTrades", []) || [], from = r.last + RP.tf;
+  a.push({ m, lv: it.lv.id, px: it.lv.px, ...pl, t: now, from, end: sesEnd(from) }); kvSet("radarTrades", a.slice(-400));
+}
+let following = false; const seen5 = {};
+export async function radarFollow(now = Date.now(), bars = k5, say = post) {
+  if (following) return; following = true;
+  try {
+    const a = kvGet("radarTrades", []) || [], slot = Math.floor(now / 300000);
+    for (const tr of a) {
+      if (tr.said) continue;
+      if (!tr.status) {
+        const k = tr.m + tr.lv + tr.from; if (seen5[k] === slot || now - slot * 300000 < 20000) continue;   // una revisión por vela de 5 min
+        let res; try { res = settle(tr, await bars(tr.m, tr.from), now); seen5[k] = slot; } catch (e) { log("Radar resultado", tr.m, e.message); if (now > tr.end + 12 * 3600000) res = settle(tr, [], now); }
+        if (!res) continue;
+        delete seen5[k]; Object.assign(tr, res); save(tr);
+      }
+      try { await say(resultText(tr)); tr.said = 1; save(tr); } catch (e) { log("Radar resultado:", e.message); }
+    }
+  } finally { following = false; }
+}
+// Se relee la lista al guardar: entre medio pudo entrar una señal nueva.
+function save(tr) { const a = kvGet("radarTrades", []) || [], i = a.findIndex((x) => x.m === tr.m && x.lv === tr.lv && x.from === tr.from); if (i >= 0) { a[i] = tr; kvSet("radarTrades", a); } }
+
 // ---------- publicación ----------
 export const RN = { err: "", sent: 0 };
 // Va al canal que ya existe: #sesion-ny (New York Session). sesPost usa el webhook o el bot, como el resto de ese canal.
@@ -226,7 +301,9 @@ const lastRes = {};   // último análisis por mercado (para revisar las órdene
 
 // Cada minuto, dentro de Asia, Londres o Nueva York. El canal solo habla cuando el precio llega a un nivel (nada de tableros programados).
 export async function radarTick(now = Date.now()) {
-  if (!(ENV.hooks.sesion || (ENV.botToken && ENV.sesionChannelId)) || kvGet("radarOff", false) || !inWindow(now)) return;
+  if (!(ENV.hooks.sesion || (ENV.botToken && ENV.sesionChannelId))) return;
+  await radarFollow(now);   // las señales abiertas se siguen hasta el cierre, aunque el radar esté fuera de ventana o apagado
+  if (kvGet("radarOff", false) || !inWindow(now)) return;
   const s = state(now), boundary = Math.floor(now / RP.tf) * RP.tf, sid = (sessionOf(now) || {}).id;
   try {
     for (const m of RMKTS) {
@@ -235,8 +312,9 @@ export async function radarTick(now = Date.now()) {
       if (r.last + RP.tf < boundary) continue;   // la vela nueva aún no aparece: se reintenta
       s.last[m] = boundary; lastRes[m] = r;
       for (const it of r.items.filter(onLv)) {
+        if (!it.close) continue;   // v4.55: lejos del nivel no se avisa (si el precio vuelve, avisa entonces)
         const k = m + "|" + it.lv.id + "|" + sid;   // una vez por zona y por sesión: un aviso de llegada y, si aparece, un aviso de setup
-        if ((it.sweep || it.setup) && !s.done[k + "|set"]) { s.done[k + "|set"] = 1; s.done[k + "|arr"] = 1; kvSet("radarNy", s); logSetup(m, it, r.p, now); await post(alertText(m, it, r.p, now)); }
+        if ((it.sweep || it.setup) && !s.done[k + "|set"]) { s.done[k + "|set"] = 1; s.done[k + "|arr"] = 1; kvSet("radarNy", s); logSetup(m, it, r.p, now); const pl = planOf(it, r); openTrade(m, it, r, now, pl); await post(alertText(m, it, r.p, now, pl)); }
         else if (it.touched && !s.done[k + "|arr"]) { s.done[k + "|arr"] = 1; kvSet("radarNy", s); await post(arriveText(m, it, r.p, now)); }
       }
     }
@@ -244,13 +322,13 @@ export async function radarTick(now = Date.now()) {
     for (const m of ["BTC", "SOL"]) {
       const r = lastRes[m]; if (!r || r.err) continue;
       for (const it of r.items.filter(onLv)) {
-        if (!it.active) continue;
+        if (!it.active || !it.close) continue;
         const o = bigOrders(m, it, r.band, now); if (!o) continue;
         const k = m + "|" + it.lv.id + "|app|" + o.t; if (s.done[k]) continue;
         s.done[k] = 1; kvSet("radarNy", s); logSetup(m, it, r.p, now, { aplus: true, big: o.usd }); await post(aplusText(m, it, o));
       }
       for (const it of r.items.filter(onLv)) {   // misma wallet ≥ $3M netos en la zona (una vez por wallet, nivel y día)
-        if (!it.active) continue;
+        if (!it.active || !it.close) continue;
         const w = walletBig(m, it, r.band, now); if (!w) continue;
         const k = m + "|" + it.lv.id + "|wal|" + w.wallet; if (s.done[k]) continue;
         s.done[k] = 1; kvSet("radarNy", s); logSetup(m, it, r.p, now, { aplus: true, wallet: w.wallet, walletUsd: Math.round(w.usd) }); await post(walletText(m, it, w));
@@ -262,9 +340,10 @@ export async function radarTick(now = Date.now()) {
 
 // Comando en #agent: "radar", "radar oro", "radar nasdaq", "radar apagar/encender" (dueño), "radar resumenes encender/apagar" (dueño).
 export function radarCommand(ql, admin = false) {
-  const m = /^radar(?:\s+ny)?(?:\s+(zonas|oro|xau|gold|btc|bitcoin|sol|solana|nasdaq|nq|dow|us30|ym|apagar|encender|res[uú]menes?\s+(?:apagar|encender)))?$/.exec(ql);
+  const m = /^radar(?:\s+ny)?(?:\s+(zonas|resultados|oro|xau|gold|btc|bitcoin|sol|solana|nasdaq|nq|dow|us30|ym|apagar|encender|res[uú]menes?\s+(?:apagar|encender)))?$/.exec(ql);
   if (!m) return null;
   const w = m[1];
+  if (w === "resultados") return Promise.resolve(recordText());
   if (w && /^(apagar|encender|res)/.test(w)) {
     if (!admin) return Promise.resolve("Solo el dueño del servidor puede cambiar el radar.");
     const on = /encender/.test(w);

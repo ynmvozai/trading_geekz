@@ -417,3 +417,12 @@ Revisión de canales (lunes 19 oct): #sesion-ny 126 mensajes en 8 h (54 ballenas
   No publican en ese tiempo (se sigue midiendo y guardando): #mega-ballenas, #wallet-tracking, ballenas del oro (#oro-índice) y sus "siguen…", Ai Crypto, #hibrido, VG QUANT (reenvío y resultado), cierres de #auto-trade, resultados de confirmación 15 min.
   Radar: Asia y Londres quitadas de `SESS` (solo NY 7:00 AM–12:30 PM ET). #lectura: se quitó la de 9:30 PM PR. Resumen semanal de #resultados: lunes 8:00 AM PR (antes domingo 6 PM).
   Siguen a cualquier hora: avisos de fallo del sistema en #agent, respuestas a comandos, #diario-de-trades (trades de Yasser) y la edición de #sentimiento. Para quitar el silencio: kv `nocheOff = true`.
+
+## v4.55 (30 dic 2026) · Radar: solo cerca del nivel, con stop, meta y resultado
+- Error corregido: `touchInfo` solo miraba un lado del nivel, así que un mínimo mensual roto (precio 11–17 % más abajo) contaba como "tocado" y salía COMPRA. Ahora la vela tiene que pasar por la zona.
+- `RP.maxDist = 0.007`: ningún aviso (llegada, setup ni A++) si el precio está a más de 0,7 % del nivel. Si vuelve, avisa entonces.
+- Cada setup trae stop (extremo de la última hora, mínimo 0,3 % = `MIN_STOP`) y meta 1 a 1 (`planOf`).
+- Resultado en #sesion-ny con velas de 5 min hasta las 4:00 PM ET: meta, stop o cierre (`settle`, `radarFollow`; kv `radarTrades`). Sin velas: "sin datos", no se inventa. Si una vela toca stop y meta, cuenta stop.
+- Comando `radar resultados` en #agent: récord por mercado, con y sin comisión (índices sin comisión).
+- Repetición 16–30 dic con velas reales: BTC pasa de 13 avisos a 2 (1 stop, 1 cierre); Dow de 8 a 7 (6 metas, 1 stop). Muestra muy pequeña: sigue siendo información, no señal validada.
+- El Radar decide con velas de 15 min; solo el resultado se mide en 5 min.
